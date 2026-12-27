@@ -973,6 +973,7 @@
             const seq = ++state.keyLoadSeq;
             els.refreshResultsBtn.disabled = true;
             els.refreshResultsBtn.textContent = "Đang làm mới...";
+            els.defaultTargetsBtn.disabled = true;
             setBadge(`Đang tải key & kiểm tra IP (${provider})...`, "run");
             els.summaryStats.innerHTML = `<span class="badge run">Đang lấy danh sách key &amp; check IP (${escapeHtml(provider)})...</span>`;
 
@@ -1015,6 +1016,7 @@
                 if (seq === state.keyLoadSeq) {
                     els.refreshResultsBtn.disabled = false;
                     els.refreshResultsBtn.textContent = "Làm mới";
+                    els.defaultTargetsBtn.disabled = false;
                 }
             }
         }
@@ -1733,10 +1735,11 @@
         });
 
         els.defaultTargetsBtn.addEventListener("click", () => {
-            if (!state.config) return;
-            els.targetsInput.value = Array.isArray(state.config.targets)
-                ? state.config.targets.join(", ")
-                : String(state.config.targets || "all");
+            if (state.currentJobId) {
+                showToast("Đang có tiến trình chạy, vui lòng đợi.");
+                return;
+            }
+            loadProviderKeys(els.providerSelect.value, { forceRefresh: true });
         });
 
         els.copyProxiesBtn.addEventListener("click", () => {
