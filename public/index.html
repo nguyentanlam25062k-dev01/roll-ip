@@ -475,6 +475,170 @@
             text-underline-offset: 3px;
         }
 
+        .copy-cell.copied,
+        .copy-cell.copied:hover {
+            color: var(--success-text);
+            text-decoration: none;
+        }
+
+        .copy-cell.copied .ip-chip {
+            background: var(--success-bg);
+            border-color: var(--success-text);
+            color: var(--success-text);
+        }
+
+        .copy-cell.copied::after {
+            content: "✓ Đã copy";
+            display: inline-block;
+            margin-left: 6px;
+            padding: 1px 7px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+            background: var(--success-bg);
+            color: var(--success-text);
+            vertical-align: middle;
+        }
+
+        button.btn-copied,
+        button.btn-copied:hover:not(:disabled) {
+            background: var(--success-bg);
+            border-color: var(--success-text);
+            color: var(--success-text);
+        }
+
+        .dup-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 999px;
+            background: currentColor;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .dup-pop-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: border-color 0.12s, transform 0.1s;
+        }
+
+        .dup-pop-trigger.is-clean {
+            background: var(--success-bg);
+            border-color: transparent;
+            color: var(--success-text);
+        }
+
+        .dup-pop-trigger.is-clean:hover {
+            background: var(--success-bg);
+            border-color: var(--success-text);
+            color: var(--success-text);
+        }
+
+        .dup-pop-trigger.is-danger {
+            background: var(--danger-bg);
+            border-color: transparent;
+            color: var(--danger-text);
+        }
+
+        .dup-pop-trigger.is-danger:hover {
+            background: var(--danger-bg);
+            border-color: var(--danger-text);
+            color: var(--danger-text);
+        }
+
+        .dup-pop-mini {
+            font-family: var(--mono);
+            font-size: 11px;
+            opacity: 0.78;
+            font-weight: 500;
+        }
+
+        .dup-popover {
+            position: fixed;
+            z-index: 80;
+            min-width: 248px;
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 10px;
+            padding: 8px;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+        }
+
+        .dup-popover-title {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--muted);
+            padding: 2px 6px 6px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .dup-popover-row {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 6px 8px;
+            border-radius: 7px;
+            border: none;
+            background: transparent;
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 12.5px;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .dup-popover-row:hover {
+            background: var(--surface-hover);
+            color: var(--primary);
+        }
+
+        .dup-popover-cnt {
+            padding: 1px 8px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            background: var(--surface-soft);
+            color: var(--text);
+        }
+
+        .dup-popover-cnt.is-clean {
+            background: var(--success-bg);
+            color: var(--success-text);
+        }
+
+        .dup-popover-cnt.is-danger {
+            background: var(--danger-bg);
+            color: var(--danger-text);
+        }
+
+        .dup-popover-cnt.is-warn {
+            background: var(--warn-bg);
+            color: var(--warn-text);
+        }
+
+        .dup-loading {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
         .row-actions {
             display: inline-flex;
             align-items: center;
@@ -765,6 +929,8 @@
                     <select id="resultStatusFilter" style="width:auto; padding:7px 10px; font-size:13px;">
                         <option value="all">Tất cả trạng thái</option>
                         <option value="ok">Chỉ proxy sống</option>
+                        <option value="dup">Chỉ IP trùng (3 số)</option>
+                        <option value="unique">Chỉ IP mới (0 trùng)</option>
                         <option value="skipped">Chỉ chưa xoay</option>
                         <option value="err">Chỉ proxy lỗi</option>
                     </select>
@@ -781,6 +947,7 @@
                             <th>STT</th>
                             <th>PROXY</th>
                             <th>IP GỐC</th>
+                            <th>CHECK TRÙNG</th>
                             <th>CHECKIP</th>
                             <th>IP2LOCATION</th>
                             <th>IP-API</th>
@@ -791,7 +958,7 @@
                     </thead>
                     <tbody id="resultsBody">
                         <tr>
-                            <td colspan="9" class="empty-state">
+                            <td colspan="10" class="empty-state">
                                 Bấm <strong>Xoay &amp; Check Proxy</strong> ở trên để bắt đầu.
                             </td>
                         </tr>
@@ -865,6 +1032,7 @@
         </section>
     </main>
 
+    <div id="dupPopover" class="dup-popover hidden"></div>
     <div id="toast" class="toast"></div>
 
     <script>
@@ -876,10 +1044,13 @@
             lastDistrictEnabled: false,
             lastIsPreview: false,
             keyLoadSeq: 0,
+            dupCheckSeq: 0,
             filePage: 1,
             fileTotalPages: 1,
             fileSearchTimer: null,
-            lastFileData: null
+            lastFileData: null,
+            copiedKeys: new Set(),
+            openPopoverStt: null
         };
 
         const els = {
@@ -906,6 +1077,7 @@
             summaryStats: document.getElementById("summaryStats"),
             resultFilterInput: document.getElementById("resultFilterInput"),
             resultStatusFilter: document.getElementById("resultStatusFilter"),
+            dupPopover: document.getElementById("dupPopover"),
             tableHeaderRow: document.getElementById("tableHeaderRow"),
             resultsBody: document.getElementById("resultsBody"),
             refreshResultsBtn: document.getElementById("refreshResultsBtn"),
@@ -936,10 +1108,183 @@
             localStorage.setItem("getip_theme", isDark ? "dark" : "light");
         }
 
+        let toastTimer = null;
+        const copiedTimers = new WeakMap();
+
         function showToast(msg) {
             els.toast.textContent = msg;
             els.toast.classList.add("show");
-            setTimeout(() => els.toast.classList.remove("show"), 2000);
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2000);
+        }
+
+        function toPublicIpPrefix(ip) {
+            const text = String(ip ?? "").trim();
+            const match = text.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/);
+            return match ? match[1] : text;
+        }
+
+        function getIpCheckPrefixes(ip) {
+            const text = String(ip ?? "").trim();
+            const match = text.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/);
+            if (!match) return [];
+            const [, a, b, c] = match;
+            const base = `${a}.${b}.`;
+            const prefixes = [];
+            for (let len = c.length; len >= 1; len--) {
+                prefixes.push(`${base}${c.slice(0, len)}`);
+            }
+            prefixes.push(base);
+            return prefixes;
+        }
+
+        function isDupCountHit(count, savedInCurrentRun) {
+            return savedInCurrentRun ? count > 1 : count > 0;
+        }
+
+        async function hydrateMissingDuplicateChecks({ savedInCurrentRun = false } = {}) {
+            const rowsToCheck = (state.lastResults || []).filter(r =>
+                !r.duplicateCheck && getIpCheckPrefixes(r.publicIP).length > 0
+            );
+            if (!rowsToCheck.length) return;
+
+            const seq = ++state.dupCheckSeq;
+            const uniquePrefixes = [...new Set(rowsToCheck.flatMap(r => getIpCheckPrefixes(r.publicIP)))];
+            const countsMap = new Map();
+
+            let cursor = 0;
+            const concurrency = Math.min(6, uniquePrefixes.length);
+            await Promise.all(
+                Array.from({ length: concurrency }, async () => {
+                    while (cursor < uniquePrefixes.length) {
+                        if (seq !== state.dupCheckSeq) return;
+                        const prefix = uniquePrefixes[cursor++];
+                        try {
+                            const params = new URLSearchParams({
+                                q: prefix,
+                                page: "1",
+                                limit: "10",
+                                order: "desc"
+                            });
+                            const res = await fetch(`/api/get-ip-file?${params.toString()}`);
+                            const data = await res.json();
+                            const latestItem = Array.isArray(data.items) && data.items.length ? data.items[0] : null;
+                            countsMap.set(prefix, {
+                                count: Number(data.totalMatches) || 0,
+                                lastRunTitle: latestItem?.runTitle || "",
+                                lastIp: ""
+                            });
+                        } catch {
+                            countsMap.set(prefix, { count: 0, lastRunTitle: "", lastIp: "" });
+                        }
+                    }
+                })
+            );
+
+            if (seq !== state.dupCheckSeq) return;
+
+            let updated = false;
+            for (const row of rowsToCheck) {
+                const prefixes = getIpCheckPrefixes(row.publicIP);
+                if (!prefixes.length) continue;
+                row.duplicateCheck = {
+                    ip: row.publicIP,
+                    savedInCurrentRun,
+                    checks: prefixes.map(prefix => {
+                        const info = countsMap.get(prefix) || { count: 0, lastRunTitle: "", lastIp: "" };
+                        return {
+                            prefix,
+                            count: info.count,
+                            lastRunTitle: info.lastRunTitle,
+                            lastIp: info.lastIp
+                        };
+                    })
+                };
+                updated = true;
+            }
+
+            if (updated) {
+                renderResultsTable();
+            }
+        }
+
+        function clearCopiedKeysForStt(stt) {
+            const prefix = `res:${stt}:`;
+            for (const key of state.copiedKeys) {
+                if (key.startsWith(prefix)) {
+                    state.copiedKeys.delete(key);
+                }
+            }
+        }
+
+        function clearAllResultCopiedKeys() {
+            for (const key of state.copiedKeys) {
+                if (key.startsWith("res:")) {
+                    state.copiedKeys.delete(key);
+                }
+            }
+        }
+
+        function markCopied(triggerEl) {
+            if (!triggerEl || !(triggerEl instanceof HTMLElement)) return;
+            const prevTimer = copiedTimers.get(triggerEl);
+            if (prevTimer) clearTimeout(prevTimer);
+
+            const copyKey = triggerEl.dataset.copyKey;
+            const persist = Boolean(copyKey) || triggerEl.classList.contains("copy-cell");
+            if (copyKey) {
+                state.copiedKeys.add(copyKey);
+            }
+
+            if (triggerEl.tagName === "BUTTON") {
+                if (triggerEl.dataset.origText === undefined) {
+                    triggerEl.dataset.origText = triggerEl.textContent;
+                }
+                triggerEl.textContent = "✓ Đã copy";
+                triggerEl.classList.add("btn-copied");
+                if (!persist) {
+                    copiedTimers.set(triggerEl, setTimeout(() => {
+                        triggerEl.textContent = triggerEl.dataset.origText;
+                        triggerEl.classList.remove("btn-copied");
+                        copiedTimers.delete(triggerEl);
+                    }, 1600));
+                }
+                return;
+            }
+
+            triggerEl.classList.add("copied");
+            if (!persist) {
+                copiedTimers.set(triggerEl, setTimeout(() => {
+                    triggerEl.classList.remove("copied");
+                    copiedTimers.delete(triggerEl);
+                }, 1600));
+            }
+        }
+
+        async function writeClipboard(text) {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                } catch {
+                    // Fallback bên dưới
+                }
+            }
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            let ok = false;
+            try {
+                ok = document.execCommand("copy");
+            } catch {
+                ok = false;
+            }
+            document.body.removeChild(ta);
+            return ok;
         }
 
         function escapeHtml(value) {
@@ -956,7 +1301,11 @@
         }
 
         function selectProvider(provider, shouldLoadKeys = true) {
+            const changed = els.providerSelect.value !== provider;
             els.providerSelect.value = provider;
+            if (changed) {
+                clearAllResultCopiedKeys();
+            }
             els.providerPills.querySelectorAll(".provider-pill").forEach(btn => {
                 btn.classList.toggle("active", btn.dataset.provider === provider);
             });
@@ -1004,10 +1353,12 @@
                     ipInfo: item.ipInfo || "-",
                     organization: item.organization || "-",
                     keyTooltip: item.info ? `${item.keyLabel} • ${item.info}` : item.keyLabel,
-                    previewStatus: item.status
+                    previewStatus: item.status,
+                    duplicateCheck: item.duplicateCheck || null
                 }));
 
                 renderResultsTable();
+                hydrateMissingDuplicateChecks({ savedInCurrentRun: false });
                 setBadge(`Đã tải ${data.total} key (${provider})`, "ok");
             } catch (e) {
                 if (seq !== state.keyLoadSeq) return;
@@ -1052,10 +1403,106 @@
             return escapeHtml(text);
         }
 
-        function copyableAttr(value) {
+        function copyableAttr(value, copyKey = "") {
             const text = String(value ?? "").trim();
             if (!text || text === "-") return "";
-            return `class="copy-cell" data-copy="${escapeHtml(text)}" title="Bấm để copy: ${escapeHtml(text)}"`;
+            const isCopied = copyKey && state.copiedKeys.has(copyKey);
+            const cls = isCopied ? "copy-cell copied" : "copy-cell";
+            const keyAttr = copyKey ? ` data-copy-key="${escapeHtml(copyKey)}"` : "";
+            return `class="${cls}" data-copy="${escapeHtml(text)}"${keyAttr} title="Bấm để copy: ${escapeHtml(text)}"`;
+        }
+
+        function dupTipText(chk) {
+            const lastInfo = chk.count > 0 && chk.lastRunTitle
+                ? ` • gần nhất: ${chk.lastRunTitle}${chk.lastIp ? ` (${chk.lastIp})` : ""}`
+                : "";
+            return `${chk.prefix} (${chk.count} kết quả trong get-ip.txt)${lastInfo} — Bấm để xem trong mục 3`;
+        }
+
+        function closeDupPopover() {
+            state.openPopoverStt = null;
+            els.dupPopover.classList.add("hidden");
+            els.dupPopover.innerHTML = "";
+        }
+
+        function openDupPopover(stt, anchorEl) {
+            if (state.openPopoverStt === stt && !els.dupPopover.classList.contains("hidden")) {
+                closeDupPopover();
+                return;
+            }
+            const row = (state.lastResults || []).find(item => Number(item.stt) === Number(stt));
+            const dup = row?.duplicateCheck;
+            if (!dup || !Array.isArray(dup.checks) || !dup.checks.length) {
+                closeDupPopover();
+                return;
+            }
+
+            const saved = Boolean(dup.savedInCurrentRun);
+            state.openPopoverStt = stt;
+            els.dupPopover.innerHTML = `
+                <div class="dup-popover-title">
+                    <span>Check trùng: ${escapeHtml(row.publicIP)}</span>
+                    <span>get-ip.txt</span>
+                </div>
+                ${dup.checks.map((chk, idx) => {
+                    const isHit = isDupCountHit(chk.count, saved);
+                    let cntCls = "dup-popover-cnt";
+                    if (!isHit) cntCls += " is-clean";
+                    else if (idx === 0) cntCls += " is-danger";
+                    else if (idx === 1) cntCls += " is-warn";
+                    return `
+                        <button type="button" class="dup-popover-row" data-search-file="${escapeHtml(chk.prefix)}" title="${escapeHtml(dupTipText(chk))}">
+                            <span>${escapeHtml(chk.prefix)}</span>
+                            <span class="${cntCls}">${chk.count} dòng</span>
+                        </button>
+                    `;
+                }).join("")}
+            `;
+
+            els.dupPopover.classList.remove("hidden");
+            const rect = anchorEl.getBoundingClientRect();
+            const popRect = els.dupPopover.getBoundingClientRect();
+            let top = rect.bottom + 6;
+            if (top + popRect.height > window.innerHeight - 12) {
+                top = Math.max(12, rect.top - popRect.height - 6);
+            }
+            let left = rect.left;
+            if (left + popRect.width > window.innerWidth - 12) {
+                left = Math.max(12, window.innerWidth - popRect.width - 12);
+            }
+            els.dupPopover.style.top = `${top}px`;
+            els.dupPopover.style.left = `${left}px`;
+        }
+
+        function renderDuplicateCheckCells(r) {
+            const dup = r.duplicateCheck;
+            const hasValidIp = getIpCheckPrefixes(r.publicIP).length > 0;
+            if (!dup || !Array.isArray(dup.checks) || !dup.checks.length) {
+                return hasValidIp
+                    ? `<td><span class="dup-loading">Đang check...</span></td>`
+                    : `<td>-</td>`;
+            }
+
+            const saved = Boolean(dup.savedInCurrentRun);
+            const checks = dup.checks;
+            const primary = checks[0];
+            const primaryHit = isDupCountHit(primary.count, saved);
+            const triggerCls = primaryHit ? "dup-pop-trigger is-danger" : "dup-pop-trigger is-clean";
+            const label = primaryHit ? `Trùng (${primary.count})` : `Mới (${primary.count})`;
+            const restSummary = checks.slice(1).map(c => c.count).join(" · ");
+            return `<td><button type="button" class="${triggerCls}" data-dup-popover-stt="${escapeHtml(r.stt)}" title="Bấm để xem chi tiết ${escapeHtml(checks.map(c => `${c.prefix} (${c.count})`).join(', '))}"><span class="dup-dot"></span><span>${escapeHtml(label)}</span>${restSummary ? `<span class="dup-pop-mini">${escapeHtml(restSummary)}</span>` : ""}<span>▾</span></button></td>`;
+        }
+
+        function searchPrefixInFile(prefix) {
+            const q = String(prefix || "").trim();
+            if (!q) return;
+            els.fileSearchInput.value = q;
+            loadFileView(1);
+            const fileSection = document.getElementById("fileTab");
+            if (fileSection) {
+                fileSection.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            showToast(`Đang tìm "${q}" trong get-ip.txt`);
         }
 
         function normalizeSearch(value) {
@@ -1071,8 +1518,10 @@
             const filterQuery = normalizeSearch(els.resultFilterInput.value);
             const statusFilter = els.resultStatusFilter.value;
 
+            closeDupPopover();
             const headerCols = [
-                "STT", "Trạng thái", "PROXY", "IP GỐC", "CHECKIP", "IP2LOCATION", "IP-API", "IPINFO"
+                "STT", "Trạng thái", "PROXY", "IP GỐC", "CHECK TRÙNG",
+                "CHECKIP", "IP2LOCATION", "IP-API", "IPINFO"
             ];
             if (districtEnabled) headerCols.push("DISTRICT");
             headerCols.push("ĐƠN VỊ", "Thao tác");
@@ -1081,6 +1530,11 @@
             const okCount = allResults.filter(r => !r.isSkipped && r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-").length;
             const errCount = allResults.filter(r => !r.isSkipped && r.publicIP === "ERROR").length;
             const skippedCount = allResults.filter(r => r.isSkipped).length;
+            const checkedDupRows = allResults.filter(r => !r.isSkipped && r.duplicateCheck && Array.isArray(r.duplicateCheck.checks) && r.duplicateCheck.checks.length > 0);
+            const dupPrimaryCount = checkedDupRows.filter(r =>
+                isDupCountHit(r.duplicateCheck.checks[0].count, Boolean(r.duplicateCheck.savedInCurrentRun))
+            ).length;
+            const uniquePrimaryCount = checkedDupRows.length - dupPrimaryCount;
 
             if (!allResults.length) {
                 els.summaryStats.innerHTML = `<span class="badge">Chưa có key nào</span>`;
@@ -1097,12 +1551,15 @@
                 els.summaryStats.innerHTML = `
                     <span class="badge run">Tổng key: ${allResults.length}</span>
                     <span class="badge ok">Sống: ${previewOkCount}/${readyCount}</span>
+                    ${checkedDupRows.length > 0 ? `<span class="badge ${dupPrimaryCount > 0 ? "err" : "ok"}">Trùng 3 số: ${dupPrimaryCount}/${checkedDupRows.length}</span>` : ""}
                     ${previewErrCount > 0 ? `<span class="badge err">Lỗi: ${previewErrCount}</span>` : ""}
                 `;
             } else {
                 const rotatedTotal = allResults.length - skippedCount;
                 els.summaryStats.innerHTML = `
                     <span class="badge ok">Sống: ${okCount}/${rotatedTotal}</span>
+                    ${checkedDupRows.length > 0 ? `<span class="badge ok">Mới (0 trùng 3 số): ${uniquePrimaryCount}</span>` : ""}
+                    ${dupPrimaryCount > 0 ? `<span class="badge err">Trùng 3 số: ${dupPrimaryCount}</span>` : ""}
                     ${skippedCount > 0 ? `<span class="badge">Chưa xoay: ${skippedCount}</span>` : ""}
                     ${errCount > 0 ? `<span class="badge err">Lỗi: ${errCount}</span>` : ""}
                 `;
@@ -1114,7 +1571,13 @@
 
             const filtered = allResults.filter(r => {
                 const isOk = !r.isSkipped && r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-";
+                const firstDup = r.duplicateCheck?.checks?.[0];
+                const isFirstDupHit = firstDup
+                    ? isDupCountHit(firstDup.count, Boolean(r.duplicateCheck.savedInCurrentRun))
+                    : false;
                 if (statusFilter === "ok" && !isOk) return false;
+                if (statusFilter === "dup" && !(firstDup && isFirstDupHit)) return false;
+                if (statusFilter === "unique" && !(firstDup && !isFirstDupHit)) return false;
                 if (statusFilter === "skipped" && !r.isSkipped) return false;
                 if (statusFilter === "err" && r.publicIP !== "ERROR") return false;
                 if (!filterQuery) return true;
@@ -1148,47 +1611,64 @@
                     statusBadge = `<span class="badge">Chưa check</span>`;
                 }
 
+                const districtKey = `res:${r.stt}:district:${r.district || ""}`;
+                const districtCopied = state.copiedKeys.has(districtKey);
                 const districtCell = districtEnabled
-                    ? `<td class="${cls(r.district)} ${r.district && r.district !== "-" ? "copy-cell" : ""}" ${r.district && r.district !== "-" ? `data-copy="${escapeHtml(r.district)}"` : ""}>${escapeHtml(r.district || "Unknown")}</td>`
+                    ? `<td class="${cls(r.district)} ${r.district && r.district !== "-" ? (districtCopied ? "copy-cell copied" : "copy-cell") : ""}" ${r.district && r.district !== "-" ? `data-copy="${escapeHtml(r.district)}" data-copy-key="${escapeHtml(districtKey)}"` : ""}>${escapeHtml(r.district || "Unknown")}</td>`
                     : "";
                 const canCopyProxy = r.proxy && r.proxy !== "-" && r.proxy !== "ERROR";
                 const sttTitle = r.keyTooltip ? `title="${escapeHtml(r.keyTooltip)}"` : "";
 
-                const cell = (value, extraClass = "") => {
+                const cell = (colName, value, extraClass = "") => {
                     const v = String(value ?? "-");
                     const copyOk = v && v !== "-";
-                    const classes = [extraClass, cls(v), copyOk ? "copy-cell" : ""].filter(Boolean).join(" ");
-                    const attrs = copyOk ? `data-copy="${escapeHtml(v)}" title="Bấm để copy: ${escapeHtml(v)}"` : "";
+                    const copyKey = copyOk ? `res:${r.stt}:${colName}:${v}` : "";
+                    const isCopied = copyKey && state.copiedKeys.has(copyKey);
+                    const classes = [extraClass, cls(v), copyOk ? "copy-cell" : "", isCopied ? "copied" : ""].filter(Boolean).join(" ");
+                    const attrs = copyOk
+                        ? `data-copy="${escapeHtml(v)}" data-copy-key="${escapeHtml(copyKey)}" title="Bấm để copy: ${escapeHtml(v)}"`
+                        : "";
                     return `<td class="${classes}" ${attrs}>${escapeHtml(v)}</td>`;
                 };
 
-                const chipCell = (value) => {
+                const chipCell = (colName, value, copyValue = value) => {
                     const v = String(value ?? "-");
-                    const copyOk = v && v !== "-";
-                    const attrs = copyOk ? `class="copy-cell" data-copy="${escapeHtml(v)}" title="Bấm để copy: ${escapeHtml(v)}"` : "";
+                    const copyVal = String(copyValue ?? "").trim();
+                    const copyOk = v && v !== "-" && v !== "ERROR" && v !== "SKIPPED" && copyVal;
+                    const copyKey = copyOk ? `res:${r.stt}:${colName}:${copyVal}` : "";
+                    const isCopied = copyKey && state.copiedKeys.has(copyKey);
+                    const attrs = copyOk
+                        ? `class="${isCopied ? "copy-cell copied" : "copy-cell"}" data-copy="${escapeHtml(copyVal)}" data-copy-key="${escapeHtml(copyKey)}" title="Bấm để copy: ${escapeHtml(copyVal)}"`
+                        : "";
                     return `<td ${attrs}><span class="ip-chip ${cls(v)}">${escapeHtml(v)}</span></td>`;
                 };
 
                 const orgText = String(r.organization || "-");
-                const orgCopyAttr = orgText && orgText !== "-" ? copyableAttr(orgText) : "";
+                const orgCopyAttr = orgText && orgText !== "-"
+                    ? copyableAttr(orgText, `res:${r.stt}:org:${orgText}`)
+                    : "";
+
+                const rowCopyKey = `res:${r.stt}:copyBtn:${r.proxy}`;
+                const rowCopyDone = canCopyProxy && state.copiedKeys.has(rowCopyKey);
 
                 return `
                     <tr>
                         <td class="mono" ${sttTitle}>${escapeHtml(r.stt)}</td>
                         <td>${statusBadge}</td>
-                        ${chipCell(r.proxy)}
-                        ${chipCell(r.publicIP)}
-                        ${cell(r.checkIP)}
-                        ${cell(r.ip2Location)}
-                        ${cell(r.ipApi)}
-                        ${cell(r.ipInfo)}
+                        ${chipCell("proxy", r.proxy)}
+                        ${chipCell("publicIP", r.publicIP, toPublicIpPrefix(r.publicIP))}
+                        ${renderDuplicateCheckCells(r)}
+                        ${cell("checkIP", r.checkIP)}
+                        ${cell("ip2Location", r.ip2Location)}
+                        ${cell("ipApi", r.ipApi)}
+                        ${cell("ipInfo", r.ipInfo)}
                         ${districtCell}
                         <td ${orgCopyAttr}>${formatOrgBadge(orgText)}</td>
                         <td>
                             <div class="row-actions">
                                 <button type="button" class="mini" data-rotate-stt="${escapeHtml(r.stt)}">Xoay</button>
                                 ${canCopyProxy
-                                    ? `<button type="button" class="mini" data-copy="${escapeHtml(r.proxy)}">Copy</button>`
+                                    ? `<button type="button" class="mini${rowCopyDone ? " btn-copied" : ""}" data-copy="${escapeHtml(r.proxy)}" data-copy-key="${escapeHtml(rowCopyKey)}" data-orig-text="Copy">${rowCopyDone ? "✓ Đã copy" : "Copy"}</button>`
                                     : ""}
                             </div>
                         </td>
@@ -1230,11 +1710,13 @@
                 }
 
                 if (data.result) {
+                    clearCopiedKeysForStt(stt);
                     const idx = state.lastResults.findIndex(item => Number(item.stt) === Number(stt));
                     if (idx !== -1) {
                         const prevTooltip = state.lastResults[idx].keyTooltip;
                         state.lastResults[idx] = {
                             ...data.result,
+                            isSkipped: false,
                             keyTooltip: prevTooltip
                         };
                     } else {
@@ -1243,6 +1725,7 @@
                     state.lastIsPreview = false;
                     state.lastDistrictEnabled = Boolean(els.districtCheck.checked);
                     renderResultsTable();
+                    hydrateMissingDuplicateChecks({ savedInCurrentRun: els.saveToFileCheck.checked });
                 }
 
                 const sec = ((data.durationMs || 0) / 1000).toFixed(1);
@@ -1279,11 +1762,13 @@
             els.logBox.scrollTop = els.logBox.scrollHeight;
         }
 
-        window.copyText = async function (text) {
-            try {
-                await navigator.clipboard.writeText(text);
-                showToast("Đã copy: " + text);
-            } catch {
+        window.copyText = async function (text, triggerEl = null) {
+            const ok = await writeClipboard(text);
+            if (ok) {
+                markCopied(triggerEl);
+                const lines = String(text).split(/\r?\n/).filter(Boolean);
+                showToast(lines.length > 1 ? `✓ Đã copy ${lines.length} mục` : "✓ Đã copy: " + text);
+            } else {
                 showToast("Không thể truy cập clipboard");
             }
         };
@@ -1419,8 +1904,10 @@
                             const runBadge = item.runTitle
                                 ? `<span class="run-tag">${highlightText(item.runTitle, query)}</span>`
                                 : "";
+                            const rawCopyKey = copyVal ? `file:${item.lineNumber}:raw:${copyVal}` : "";
+                            const rawCopyDone = rawCopyKey && state.copiedKeys.has(rawCopyKey);
                             const copyBtn = copyVal
-                                ? `<button type="button" class="mini" onclick="copyText('${escapeHtml(copyVal)}')">Copy</button>`
+                                ? `<button type="button" class="mini${rawCopyDone ? " btn-copied" : ""}" data-copy="${escapeHtml(copyVal)}" data-copy-key="${escapeHtml(rawCopyKey)}" data-orig-text="Copy">${rawCopyDone ? "✓ Đã copy" : "Copy"}</button>`
                                 : "";
                             return `
                                 <div class="raw-row">
@@ -1484,8 +1971,23 @@
 
                                 const isErr = parsed.publicIP === "ERROR";
                                 const errCls = v => (v === "ERROR" ? "err-text" : "");
+                                const canCopyProxy = parsed.proxy && parsed.proxy !== "-" && parsed.proxy !== "ERROR";
+                                const proxyCopyKey = canCopyProxy ? `file:${item.lineNumber}:proxy:${parsed.proxy}` : "";
+                                const proxyCopied = proxyCopyKey && state.copiedKeys.has(proxyCopyKey);
+                                const proxyCopyAttrs = canCopyProxy
+                                    ? `class="${proxyCopied ? "copy-cell copied" : "copy-cell"}" data-copy="${escapeHtml(parsed.proxy)}" data-copy-key="${escapeHtml(proxyCopyKey)}" title="Bấm để copy: ${escapeHtml(parsed.proxy)}"`
+                                    : "";
+                                const publicIpPrefix = toPublicIpPrefix(parsed.publicIP);
+                                const canCopyPublicIp = parsed.publicIP && parsed.publicIP !== "-" && parsed.publicIP !== "ERROR" && parsed.publicIP !== "SKIPPED";
+                                const publicIpCopyKey = canCopyPublicIp ? `file:${item.lineNumber}:publicIP:${publicIpPrefix}` : "";
+                                const publicIpCopied = publicIpCopyKey && state.copiedKeys.has(publicIpCopyKey);
+                                const publicIpCopyAttrs = canCopyPublicIp
+                                    ? `class="${publicIpCopied ? "copy-cell copied" : "copy-cell"}" data-copy="${escapeHtml(publicIpPrefix)}" data-copy-key="${escapeHtml(publicIpCopyKey)}" title="Bấm để copy: ${escapeHtml(publicIpPrefix)}"`
+                                    : "";
+                                const fileBtnKey = `file:${item.lineNumber}:copyBtn:${parsed.proxy}`;
+                                const fileBtnDone = state.copiedKeys.has(fileBtnKey);
                                 const copyBtn = !isErr && parsed.proxy !== "ERROR"
-                                    ? `<button type="button" class="mini" onclick="copyText('${escapeHtml(parsed.proxy)}')">Copy</button>`
+                                    ? `<button type="button" class="mini${fileBtnDone ? " btn-copied" : ""}" data-copy="${escapeHtml(parsed.proxy)}" data-copy-key="${escapeHtml(fileBtnKey)}" data-orig-text="Copy">${fileBtnDone ? "✓ Đã copy" : "Copy"}</button>`
                                     : "";
 
                                 return `
@@ -1493,8 +1995,8 @@
                                         <td class="mono">#${item.lineNumber}</td>
                                         <td>${runTag}</td>
                                         <td class="mono">${highlightText(parsed.stt, query)}</td>
-                                        <td><span class="ip-chip ${errCls(parsed.proxy)}">${highlightText(parsed.proxy, query)}</span></td>
-                                        <td><span class="ip-chip ${errCls(parsed.publicIP)}">${highlightText(parsed.publicIP, query)}</span></td>
+                                        <td ${proxyCopyAttrs}><span class="ip-chip ${errCls(parsed.proxy)}">${highlightText(parsed.proxy, query)}</span></td>
+                                        <td ${publicIpCopyAttrs}><span class="ip-chip ${errCls(parsed.publicIP)}">${highlightText(parsed.publicIP, query)}</span></td>
                                         <td class="${errCls(parsed.checkIP)}">${highlightText(parsed.checkIP, query)}</td>
                                         <td class="${errCls(parsed.ip2Location)}">${highlightText(parsed.ip2Location, query)}</td>
                                         <td class="${errCls(parsed.ipApi)}">${highlightText(parsed.ipApi, query)}</td>
@@ -1587,9 +2089,11 @@
                                 ipApi: "-",
                                 ipInfo: "-",
                                 organization: "-",
+                                duplicateCheck: null,
                                 isSkipped: true
                             };
                         }
+                        clearCopiedKeysForStt(row.stt);
                         return {
                             ...row,
                             isSkipped: false,
@@ -1598,6 +2102,7 @@
                     });
                     state.lastDistrictEnabled = Boolean(job.districtEnabled);
                     renderResultsTable();
+                    hydrateMissingDuplicateChecks({ savedInCurrentRun: job.saveToFile !== false });
                     loadHistory();
                     loadFileView(1);
                 } else {
@@ -1731,6 +2236,20 @@
         els.resultStatusFilter.addEventListener("change", renderResultsTable);
 
         els.resultsBody.addEventListener("click", e => {
+            const popTrigger = e.target.closest("[data-dup-popover-stt]");
+            if (popTrigger) {
+                e.stopPropagation();
+                openDupPopover(Number(popTrigger.dataset.dupPopoverStt), popTrigger);
+                return;
+            }
+
+            const searchBtn = e.target.closest("[data-search-file]");
+            if (searchBtn && searchBtn.dataset.searchFile) {
+                closeDupPopover();
+                searchPrefixInFile(searchBtn.dataset.searchFile);
+                return;
+            }
+
             const rotateBtn = e.target.closest("[data-rotate-stt]");
             if (rotateBtn) {
                 const stt = Number(rotateBtn.dataset.rotateStt);
@@ -1742,9 +2261,31 @@
 
             const copyTarget = e.target.closest("[data-copy]");
             if (copyTarget && copyTarget.dataset.copy) {
-                window.copyText(copyTarget.dataset.copy);
+                window.copyText(copyTarget.dataset.copy, copyTarget);
             }
         });
+
+        els.fileViewerContainer.addEventListener("click", e => {
+            const copyTarget = e.target.closest("[data-copy]");
+            if (copyTarget && copyTarget.dataset.copy) {
+                window.copyText(copyTarget.dataset.copy, copyTarget);
+            }
+        });
+
+        els.dupPopover.addEventListener("click", e => {
+            e.stopPropagation();
+            const searchBtn = e.target.closest("[data-search-file]");
+            if (searchBtn && searchBtn.dataset.searchFile) {
+                closeDupPopover();
+                searchPrefixInFile(searchBtn.dataset.searchFile);
+            }
+        });
+
+        document.addEventListener("click", () => closeDupPopover());
+        document.addEventListener("keydown", e => {
+            if (e.key === "Escape") closeDupPopover();
+        });
+        window.addEventListener("scroll", () => closeDupPopover(), true);
 
         els.fileSearchBtn.addEventListener("click", () => loadFileView(1));
         els.fileRefreshBtn.addEventListener("click", () => loadFileView(state.filePage));
@@ -1785,15 +2326,15 @@
                 .filter(r => r.proxy && r.proxy !== "-" && r.proxy !== "ERROR" && (state.lastIsPreview || (r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED")))
                 .map(r => r.proxy)
                 .join("\n");
-            if (list) window.copyText(list);
+            if (list) window.copyText(list, els.copyProxiesBtn);
         });
 
         els.copyPublicIpsBtn.addEventListener("click", () => {
             const list = state.lastResults
-                .filter(r => r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED")
-                .map(r => r.publicIP)
+                .filter(r => r.publicIP && r.publicIP !== "-" && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED")
+                .map(r => toPublicIpPrefix(r.publicIP))
                 .join("\n");
-            if (list) window.copyText(list);
+            if (list) window.copyText(list, els.copyPublicIpsBtn);
         });
 
         init();
