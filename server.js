@@ -129,15 +129,7 @@ async function runJobWithCapturedLogs(job, options) {
 
     try {
         const output = await runPipeline(options);
-        const targets = output.targets;
-        const filtered =
-            targets === "all"
-                ? output.results
-                : output.results.filter(
-                    r => Array.isArray(targets) && targets.includes(r.stt)
-                );
-
-        job.results = filtered;
+        job.results = output.results;
         job.status = "completed";
     } catch (error) {
         job.error = error.message || "Lỗi không xác định";

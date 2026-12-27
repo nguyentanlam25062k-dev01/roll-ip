@@ -765,6 +765,7 @@
                     <select id="resultStatusFilter" style="width:auto; padding:7px 10px; font-size:13px;">
                         <option value="all">Tất cả trạng thái</option>
                         <option value="ok">Chỉ proxy sống</option>
+                        <option value="skipped">Chỉ chưa xoay</option>
                         <option value="err">Chỉ proxy lỗi</option>
                     </select>
                     <button type="button" id="refreshResultsBtn">Làm mới</button>
@@ -1077,8 +1078,9 @@
             headerCols.push("ĐƠN VỊ", "Thao tác");
             els.tableHeaderRow.innerHTML = headerCols.map(c => `<th>${escapeHtml(c)}</th>`).join("");
 
-            const okCount = allResults.filter(r => r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-").length;
-            const errCount = allResults.filter(r => r.publicIP === "ERROR").length;
+            const okCount = allResults.filter(r => !r.isSkipped && r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-").length;
+            const errCount = allResults.filter(r => !r.isSkipped && r.publicIP === "ERROR").length;
+            const skippedCount = allResults.filter(r => r.isSkipped).length;
 
             if (!allResults.length) {
                 els.summaryStats.innerHTML = `<span class="badge">Chưa có key nào</span>`;
@@ -1089,26 +1091,31 @@
             }
 
             if (state.lastIsPreview) {
+                const previewOkCount = allResults.filter(r => r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-").length;
+                const previewErrCount = allResults.filter(r => r.publicIP === "ERROR").length;
                 const readyCount = allResults.filter(r => r.proxy && r.proxy !== "-").length;
                 els.summaryStats.innerHTML = `
                     <span class="badge run">Tổng key: ${allResults.length}</span>
-                    <span class="badge ok">Sống: ${okCount}/${readyCount}</span>
-                    ${errCount > 0 ? `<span class="badge err">Lỗi: ${errCount}</span>` : ""}
+                    <span class="badge ok">Sống: ${previewOkCount}/${readyCount}</span>
+                    ${previewErrCount > 0 ? `<span class="badge err">Lỗi: ${previewErrCount}</span>` : ""}
                 `;
             } else {
+                const rotatedTotal = allResults.length - skippedCount;
                 els.summaryStats.innerHTML = `
-                    <span class="badge ok">Sống: ${okCount}/${allResults.length}</span>
+                    <span class="badge ok">Sống: ${okCount}/${rotatedTotal}</span>
+                    ${skippedCount > 0 ? `<span class="badge">Chưa xoay: ${skippedCount}</span>` : ""}
                     ${errCount > 0 ? `<span class="badge err">Lỗi: ${errCount}</span>` : ""}
                 `;
             }
 
             const hasCopyableProxies = allResults.some(r => r.proxy && r.proxy !== "-" && r.proxy !== "ERROR");
             els.copyProxiesBtn.disabled = !hasCopyableProxies;
-            els.copyPublicIpsBtn.disabled = okCount === 0;
+            els.copyPublicIpsBtn.disabled = !allResults.some(r => r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-");
 
             const filtered = allResults.filter(r => {
-                const isOk = r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-";
+                const isOk = !r.isSkipped && r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-";
                 if (statusFilter === "ok" && !isOk) return false;
+                if (statusFilter === "skipped" && !r.isSkipped) return false;
                 if (statusFilter === "err" && r.publicIP !== "ERROR") return false;
                 if (!filterQuery) return true;
                 const haystack = normalizeSearch([
@@ -1127,7 +1134,9 @@
                 const isOk = r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-";
                 const cls = v => (v === "ERROR" ? "err-text" : "");
                 let statusBadge;
-                if (isOk) {
+                if (r.isSkipped) {
+                    statusBadge = `<span class="badge">Chưa xoay</span>`;
+                } else if (isOk) {
                     statusBadge = `<span class="badge ok">Sống</span>`;
                 } else if (isErr) {
                     statusBadge = `<span class="badge err">Lỗi</span>`;
@@ -1556,8 +1565,37 @@
 
                 if (job.status === "completed") {
                     setBadge(`Hoàn thành (${job.provider}) — ${sec}s`, "ok");
+                    const prevByStt = new Map((state.lastResults || []).map(item => [Number(item.stt), item]));
                     state.lastIsPreview = false;
-                    state.lastResults = job.results || [];
+                    state.lastResults = (job.results || []).map(row => {
+                        const prev = prevByStt.get(Number(row.stt));
+                        if (row.publicIP === "SKIPPED") {
+                            if (prev) {
+                                return {
+                                    ...prev,
+                                    stt: row.stt,
+                                    proxy: (row.proxy && row.proxy !== "ERROR") ? row.proxy : (prev.proxy || "-"),
+                                    isSkipped: true
+                                };
+                            }
+                            return {
+                                ...row,
+                                proxy: (row.proxy && row.proxy !== "ERROR") ? row.proxy : "-",
+                                publicIP: "-",
+                                checkIP: "-",
+                                ip2Location: "-",
+                                ipApi: "-",
+                                ipInfo: "-",
+                                organization: "-",
+                                isSkipped: true
+                            };
+                        }
+                        return {
+                            ...row,
+                            isSkipped: false,
+                            keyTooltip: prev ? prev.keyTooltip : undefined
+                        };
+                    });
                     state.lastDistrictEnabled = Boolean(job.districtEnabled);
                     renderResultsTable();
                     loadHistory();
