@@ -1,0 +1,115 @@
+const axios = require("axios");
+const cheerio = require("cheerio");
+
+const config = require("../config/config");
+const sleep = require("../utils/sleep");
+
+
+async function requestCheckIP(ip) {
+
+    const response = await axios.get(
+        `https://checkip.com.vn/locator?host=${encodeURIComponent(ip)}`,
+        {
+            timeout: config.location.timeout,
+
+            headers: {
+                "User-Agent":
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+                    "AppleWebKit/537.36 (KHTML, like Gecko) " +
+                    "Chrome/153.0.0.0 Safari/537.36"
+            }
+        }
+    );
+
+    const $ = cheerio.load(response.data);
+
+    const result = {
+        location: "Unknown",
+        provider: "Unknown",
+        organization: "Unknown"
+    };
+
+
+    $("tr").each((index, element) => {
+
+        const cells = $(element).find("td");
+
+        if (cells.length < 2) {
+            return;
+        }
+
+        const label = $(cells[0])
+            .text()
+            .trim();
+
+        const value = $(cells[1])
+            .text()
+            .trim();
+
+
+        if (label === "Khu vực") {
+            result.location = value;
+        }
+
+        if (label === "Nhà cung cấp") {
+            result.provider = value;
+        }
+
+        if (label === "Đơn vị") {
+            result.organization = value;
+        }
+    });
+
+
+    // Ít nhất phải lấy được Khu vực
+    if (result.location === "Unknown") {
+        throw new Error(
+            "Không tìm thấy trường Khu vực"
+        );
+    }
+
+
+    return result;
+}
+
+
+async function getCheckIPLocation(ip) {
+
+    const {
+        retry,
+        retryDelay
+    } = config.location;
+
+
+    for (let attempt = 1; attempt <= retry; attempt++) {
+
+        try {
+
+            return await requestCheckIP(ip);
+
+        } catch (error) {
+
+            if (attempt === retry) {
+                return {
+                    location: "ERROR",
+                    provider: "ERROR",
+                    organization: "ERROR"
+                };
+            }
+
+            await sleep(retryDelay);
+        }
+    }
+
+
+    return {
+        location: "ERROR",
+        provider: "ERROR",
+        organization: "ERROR"
+    };
+}
+
+
+module.exports = {
+    getCheckIPLocation
+};

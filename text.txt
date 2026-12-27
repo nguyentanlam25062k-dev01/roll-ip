@@ -1,0 +1,79 @@
+BÁNH:
+- Thấy ae hay bào  bằng vcb, acb, tp, pg, vib, vp, ocb, exim, viettin, shb, pcbánh, sacom, ncb, sea, mbv, ... có bánh log app, có bánh log web
+- Đớp sài acb, tp lý do: 
+    + Ưu điểm: dễ log, 1 tên mở được 5stk, bào đi bào lại được đỡ tốn tiền mua bánh, mua sim, mua 1 lần vài chục cái bánh rồi làm data bào đi bào lại, ko phải sáng nào cũng mở mắt ra đi mua bánh rồi mới làm
+    + Nhược điểm: 2 bánh này thuộc loại lỏ nhất để bào game, bào khó lên km vãi chưởng, đang nghiên cứu xem có bánh nào khác bào ngon hơn không
+- 1 tên thì ngâm tầm 3 tuần đến 1 tháng rồi bào lại
+- Đớp đi mua bánh để bào, ngoài ra còn có:
+    + bánh thuê: ae thuê bánh của ngta rồi rút tiền về tk ng ta, hú ngta gửi lại tiền mình, bánh thuê thì có nhiều bánh sịn, tên đẹp làm lên được nhiều khuyến mãi hơn với điều kiện phải tìm được nguồn uy tín (Đớp ko làm bánh thuê nên ko biết ai uy tín)
+    + bánh ảo: có bot tạo bánh, ae thíc tạo tên gì cũng được thường thấy dùng để bào kèo hoặc bánh của game bị chết, thêm bánh ảo vào để rút, phí chát vl 10% 1 lần rút
+
+VCAM:
+- Khuyên ae mua bánh thì sài vcam log app, đỡ bị scam mất tiền oan, làm bánh web rất dễ bị mất tiền oan
+- Ae nào sử dụng bánh web, thì cẩn thận ae log được web rồi nhưng app nó còn giữ thì thì ae rút tiền về bánh nó nhận thông báo, nó vào app rút hết tiền của ae hoặc nó khóa bánh rồi ra ngân hàng rút hết của ae, đại loại thế Đớp mất tiền oan vì bánh web rất là nhiều rồi
+- Ae nào sài bánh web thì mua bánh xong nên đổi mk, đổi gmail, yêu cầu sale bán bánh gửi video xóa app,... cẩn thận là trên hết
+- Còn vcam cho ae nào chưa biết thì nó là app, ae có ảnh chân dung là ae qua được bước quét mặt đăng nhập vào được bánh
+- Giá vcam: dth ip8 -> X, ios 15 16 gì đấy (2-4m), jailbreak máy 500-1m, vcam thuê 1 tháng 200-600k tùy loại sịn loại cùi này là giá ước chừng thoy ae đừng ném đá Đớp, chỉ báo cho ae biết giá tầm đấy, ko có bán
+- Đớp chỉ biết log acb, tp bằng vcam còn mấy bánh khác chưa log được :< quá là cà lèo
+
+TÊN:
+- Né tên đại trà, tên văn thị 3 chữ, rất dễ bị trùng, bữa Đớp mua 2 bánh trùng tên với mấy ông trong nhớm bào của mình, than làm tạch ae báo mới biết là trùng tên :((
+- Ae nên biết là 1 cái tên sale ra nhiều bánh, ae mua xong thì bào sớm, ai bào trước thì đớp chứ để bào sau người khác dễ bị băng, khấu dính xương lắm
+
+IP:
+- Web cho thuê ip đớp từng sài qua: fproxy, kiot proxy, fasthideproxy, ctproxy, nestproxy, tmproxy, proxyvn (hiện fproxy, kiot proxy, fasthideproxy)
+- Đầu ip sử dụng: 171, 116, 115, 117, 118, 42
+
+APP GAME:
+- Okvip cũ: 78win, qq88, hi88, mb66, jun1, on68, ok9, 789bet, new, sh
+- Okvip mới (au): fly, cm88, sc88
+- Kjc: xx88, rr88, mm88, gg88
+- ABCvip: u888, j88, xx8, ad8
+- Khác: gk88, pkwin, v79, e39, ok33
+- Đây là app game Đớp làm trong thời gian gần đây, hiện tại ko làm sc88, shbet
+
+KHUYẾN MÃI:
+- Đớp chỉ bào khuyến mãi nạp đầu, ko bào usdt hay bào kèo gì khác
+- Khuyến mãi nạp đầu cho chơi all trò nên ae lên khuyến mãi thì có 2 hệ làm:
+    + Treo: ae lên km treo đủ cược rồi rút, game treo thường chơi bet nhỏ, chơi ít có lỗ, để ae chạy cược
+        - Ưu điểm: ae lên khuyến mãi app nào cũng xách đi treo thì rút về rủi ro thấp, con về con khấu nói chung vẫn có tiền, ae bào từ mấy năm trước cứ xách đi treo là có tiền, hầu như là về
+        - Nhược điểm: có mấy con khó rút như 789bet, new, sh, gk, 78win, jun1, ad88,... tỉ lệ băng khấu cao khó trôi, hồi xưa chạy cược ít nên lời nhiều, bây h chạy nhà cái tăng cược nên lời ko được bao nhiêu
+        - Game:
+            + nổ hũ (sảnh jili: thần long đoạt bảo / sảnh tp: lễ hội đá quý, jp thần tài / sảnh pp: cuộn tiền)
+            + bắn cá (sảnh jili game nào cũng được, thường là hay treo chuyên gia săn rồng / sảnh tp: tam tiên cắt cá, tam tiên bắn cá, tây du hàng ma)
+    + Chéo: có nghĩa là ae đánh 1 bên tài, 1 bên xỉu hoặc 1 bên chẵn 1 bên lẽ đại loại v, ae lên khuyến mãi chéo tiền khuyến mãi đồn vào 1 acc
+        - Ưu điểm: xanh chính giống 1 người chơi bình thường, tỉ lệ rút trôi cao, ít tốn tiền chạy cược, km 10 đồng thì phải bú dc 7-8 đồng tùy app game
+        - Nhược điểm: dồn hết tiền khuyến mãi vào con khó rút thì có thắp nhang khấn cho nó về, 1 ăn cả 2 ngã về 0 :((
+- Đớp chỉ có chéo chứ không có treo, ae hỏi treo đớp ko biết gì đâu, đây là cách đớp chéo:
+    + Vd nạp 1m nhận 228 hoặc 288 thì đớp sẽ chéo 200->250 còn dư 20->50 để chạy cược fanta sổ số về rút gốc
+    + Chéo thì ae đánh 3 app hoặc 4 app với nhau:
+        3 app: 1 acc tài đặt 200, 2 acc đặt xỉu 100 rồi 1 acc nào đó đặt thêm 5-10k cho nó lệch tiền
+        4 app: 2 acc tài đặt 200, 2 acc đặt xỉu 200 rồi 1 acc nào đó đặt thêm 5-10k cho nó lệch tiền
+    + Ae hạn chế chéo 2 app dễ bị nhà cái bắt đánh đối đầu 
+    + Chéo chung 1IP, 1 hồ sơ được
+    + Ae cứ chéo cho đến khi nào tiền khuyến mãi đồn hết vào 1 acc và các acc còn lại còn tiền gốc 1m (nói đúng là 1020-1050)
+    + Acc ăn tiền khuyến mãi của tất cả các acc còn lại sẽ có những trường hợp sau:
+        - App dễ rút đủ cược thì ae rút luôn
+        - App dễ rút chưa đủ cược thì ae ra treo những game ở trên đớp kể đủ cược rồi rút
+        - App khó rút đủ cược thì ae xách ra quay hũ ae thíc hũ sảnh nào thì chơi sảnh nấy, đớp ko thíc pg tại thấy nó hút dữ lắm, đớp khuyên ae nên chơi fc và jili vừa chạy cược vừa x9, Tùy vào mốc ae nạp ví dụ:
+            + Ae nạp 500 chéo 6 cái khuyến mãi mỗi cái 150 thì tổng acc ae có 500+150x5=1250 ra quay hũ bet 0.8->1.6
+            + Ae nạp 100 chéo 6 cái khuyến mãi mỗi cái 250 thì tổng acc ae có 1000+250x5=2250 ra quay hũ bet 2-3
+            + Quay mỗi game 50-100 vòng, quay 3-8 game, tùy app khó dễ quay nhiều hay ít, Đớp thấy jili, fc quay đều tiền game nay ko nổ thì game khác nổ bù
+    + Quay xong hũ ae nên vào chọt bcr 4-5 cây 10-20k
+    + Làm vậy cho giống 1 người chơi x9 bình thường chứ không phải là 1 người đi bào, ae cứ nghĩ đơn giản có ai mà nạp tiền vào đi bắn cá bet 0.1 không, gặp ae là nhà cái thì ae gặp những người chơi như v ae có khóa acc nó không
+    + Đớp làm 1 lần 2 số nên tiền khuyến mãi dồn vào 1 acc nó nhiều quay hũ thoải mái, ae thấy rút bill 3-5m là khuyến mãi của 2 bánh dồn vào á
+    + Nếu ae lên nhiều khuyến mãi chéo vào con dễ rút thì nên làm thêm new88, cm88, Vd đớp chéo hết tiền khuyến mãi vào xx8, xx88, qq88,... thì đớp làm thêm new, cm nạp 50 nhận 50 lấy 3m-4m đè 100k, chả lẻ 100k ăn dc 3m, xui lắm mới vào, nếu vào new cm thì xách đi quay hũ thoy hên thì nó vẫn về, nói chung là bòn vài đồng lẻ, dc đồng nào hay đồng ấy
+    + Còn những con chéo thua sẽ đi cân về (chơi fanta, sổ số)
+
+    CÂN (dành cho trường hợp tạch khuyến mãi, hoặc chéo thua còn tiền gốc):
+    - Là những game cho đặt 2 cửa vừa đặt tài vừa đặt xỉu được, ae đặt 100k chỉ mất 1-2k mà chạy được 100 cược
+    - Tùy app game, có app có sổ số, có app ko có, ae ưu tiên chơi sổ số, chơi sổ số tốn ít phí hơn chơi fanta (sổ số 1m cược mất 5-10k, fanta 1m cược mất 20k)
+    - Game: sổ số vr, sổ số tcg, fanta casino wm
+    - Tạch khuyến mãi thì nạp bao nhiêu chơi bấy nhiêu, lên khuyến mãi vd nạp 1m nó bắt chơi 2m8-3m8 tùy app, ae cứ chơi sổ số với fanta cho đủ cược là được 
+
+    TÌNH HÌNH NHÀ CÁI HIỆN TẠI
+    - Dễ: qq, hi, xx88, xx8, v7, u888, j88
+    - Dưới mức dễ: 78win, jun1, ad8, on68, e39, mb66, rr88
+    - Hơi khó: 789bet, ok9
+    - Khó vô cùng: new88, shbet, cm88, fly88
+    - Xách đi treo: pkwin, gk88, gg88, mm88

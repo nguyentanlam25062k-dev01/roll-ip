@@ -1,0 +1,302 @@
+const net = require("net");
+const axios = require("axios");
+const { SocksProxyAgent } = require("socks-proxy-agent");
+
+const config = require("../config/config");
+const sleep = require("../utils/sleep");
+
+const {
+    getCheckIPLocation
+} = require("./checkip");
+
+const {
+    getIP2Location
+} = require("./ip2location");
+
+const {
+    getIPApiLocation,
+    getIPInfoLocation
+} = require("./extraGeoIp");
+
+function createStatusResult(stt, proxy, status) {
+    return {
+        stt,
+        proxy,
+        publicIP: status,
+        checkIP: status,
+        ip2Location: status,
+        ipApi: status,
+        ipInfo: status,
+        organization: status
+    };
+}
+
+const IP_CHECK_ENDPOINTS = [
+    {
+        url: "https://api.ipify.org?format=json",
+        extract: data => data?.ip
+    },
+    {
+        url: "https://api64.ipify.org?format=json",
+        extract: data => data?.ip
+    },
+    {
+        url: "http://ip-api.com/json/?fields=query",
+        extract: data => data?.query
+    },
+    {
+        url: "https://checkip.amazonaws.com",
+        extract: data => (typeof data === "string" ? data.trim() : null)
+    }
+];
+
+
+async function getPublicIP(proxy, providerOverride = null) {
+
+    const maxAttempts = config.proxy.retry ?? 3;
+    const retryDelay = config.proxy.retryDelay ?? 3000;
+    const activeProvider = providerOverride || config.rotate.provider;
+
+    for (
+        let attempt = 1;
+        attempt <= maxAttempts;
+        attempt++
+    ) {
+        try {
+
+            if (!proxy || !/^\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}$/.test(proxy)) {
+                throw new Error("Proxy không hợp lệ");
+            }
+
+            const requestConfig = {
+                timeout: config.proxy.timeout
+            };
+
+            if (["fproxy", "ctproxy", "kiotproxy", "nestproxy"].includes(activeProvider)) {
+                const [host, port] = proxy.split(":");
+                requestConfig.proxy = {
+                    host,
+                    port: Number(port)
+                };
+            } else {
+                const agent =
+                    new SocksProxyAgent(
+                        `socks5h://${proxy}`
+                    );
+
+                requestConfig.httpAgent = agent;
+                requestConfig.httpsAgent = agent;
+                requestConfig.proxy = false;
+            }
+
+            const endpoint =
+                IP_CHECK_ENDPOINTS[(attempt - 1) % IP_CHECK_ENDPOINTS.length];
+
+            const response = await axios.get(
+                endpoint.url,
+                requestConfig
+            );
+
+            const ip = endpoint.extract(response.data);
+
+            if (!ip || net.isIP(String(ip).trim()) === 0) {
+                throw new Error(
+                    "Không lấy được Public IP"
+                );
+            }
+
+
+            return String(ip).trim();
+
+        } catch (error) {
+            if (attempt < maxAttempts) {
+                await sleep(retryDelay);
+            }
+        }
+    }
+
+
+    throw new Error(
+        `Không lấy được Public IP sau ${maxAttempts} lần`
+    );
+}
+
+
+async function checkProxy(
+    proxy,
+    index,
+    total,
+    providerOverride = null
+) {
+    let publicIP = "ERROR";
+
+    // =========================
+    // PUBLIC IP
+    // =========================
+    try {
+        publicIP = await getPublicIP(proxy, providerOverride);
+    } catch (error) {
+        // Giữ publicIP = "ERROR"
+    }
+
+
+    // Không có Public IP thì không có IP
+    // để tra các dịch vụ phía sau
+    if (publicIP === "ERROR") {
+        return createStatusResult(index + 1, proxy, "ERROR");
+    }
+
+
+    // =========================
+    // GIÁ TRỊ MẶC ĐỊNH
+    // =========================
+    let checkIPText = "ERROR";
+    let ip2LocationText = "ERROR";
+    let ipApiText = "ERROR";
+    let ipInfoText = "ERROR";
+    let organization = "ERROR";
+
+
+    // =========================
+    // CHECKIP + IP2LOCATION + IP-API + IPINFO
+    // chạy độc lập
+    // =========================
+    const [
+        checkIPResult,
+        ip2LocationResult,
+        ipApiResult,
+        ipInfoResult
+    ] = await Promise.allSettled([
+        getCheckIPLocation(publicIP),
+        getIP2Location(publicIP),
+        getIPApiLocation(publicIP),
+        getIPInfoLocation(publicIP)
+    ]);
+
+
+    // =========================
+    // CHECKIP
+    // =========================
+    if (
+        checkIPResult.status === "fulfilled"
+    ) {
+        const data = checkIPResult.value;
+
+        if (
+            data &&
+            data.location &&
+            data.location !== "ERROR"
+        ) {
+            checkIPText = data.location;
+        }
+    }
+
+
+    // =========================
+    // IP2LOCATION
+    // =========================
+    if (
+        ip2LocationResult.status === "fulfilled"
+    ) {
+        const data =
+            ip2LocationResult.value;
+
+
+        // REGION / CITY
+        if (
+            data &&
+            data.region !== "ERROR" &&
+            data.city !== "ERROR"
+        ) {
+            ip2LocationText =
+                `${data.region} - ${data.city}`;
+        }
+
+
+        // ĐƠN VỊ
+        if (
+            data &&
+            data.as !== "ERROR" &&
+            data.as !== "Unknown" &&
+            data.asn !== "ERROR" &&
+            data.asn !== "Unknown"
+        ) {
+            organization =
+                `${data.as} - AS${data.asn}`;
+        }
+    }
+
+
+    if (
+        ipApiResult.status === "fulfilled" &&
+        ipApiResult.value
+    ) {
+        ipApiText = ipApiResult.value;
+    }
+
+    if (
+        ipInfoResult.status === "fulfilled" &&
+        ipInfoResult.value
+    ) {
+        ipInfoText = ipInfoResult.value;
+    }
+
+
+    // =========================
+    // KẾT QUẢ
+    // =========================
+    return {
+        stt: index + 1,
+        proxy,
+        publicIP,
+        checkIP: checkIPText,
+        ip2Location: ip2LocationText,
+        ipApi: ipApiText,
+        ipInfo: ipInfoText,
+        organization
+    };
+}
+
+async function checkProxies(proxies, targets = "all", providerOverride = null) {
+    const shouldCheck =
+        targets === "all"
+            ? () => true
+            : index => Array.isArray(targets) && targets.includes(index + 1);
+
+    const tasks = proxies.map(
+        (proxy, index) => !shouldCheck(index)
+            ? Promise.resolve(
+                createStatusResult(index + 1, proxy || "ERROR", "SKIPPED")
+            )
+            : proxy
+                ? checkProxy(proxy, index, proxies.length, providerOverride)
+                : Promise.resolve(
+                    createStatusResult(index + 1, "ERROR", "ERROR")
+                )
+    );
+
+    return Promise.all(tasks);
+}
+
+
+async function getDevicePublicIP() {
+    for (const endpoint of IP_CHECK_ENDPOINTS) {
+        try {
+            const response = await axios.get(endpoint.url, {
+                timeout: config.proxy.timeout
+            });
+            const ip = endpoint.extract(response.data);
+            if (ip && net.isIP(String(ip).trim()) !== 0) {
+                return String(ip).trim();
+            }
+        } catch {
+            // Thử endpoint tiếp theo
+        }
+    }
+    throw new Error("Không lấy được IP gốc của thiết bị");
+}
+
+module.exports = {
+    checkProxies,
+    getDevicePublicIP
+};

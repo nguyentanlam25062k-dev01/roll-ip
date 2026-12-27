@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Get IP — Quản lý &amp; Tra cứu Proxy</title>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
+            --surface-hover: #eff6ff;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --text: #0f172a;
+            --text-secondary: #475569;
+            --muted: #64748b;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-soft: #dbeafe;
+            --success-bg: #dcfce7;
+            --success-text: #15803d;
+            --danger-bg: #fee2e2;
+            --danger-text: #b91c1c;
+            --warn-bg: #fef3c7;
+            --warn-text: #b45309;
+            --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+            --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+        }
+
+        body.dark {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-soft: #162032;
+            --surface-hover: #24324a;
+            --border: #334155;
+            --border-strong: #475569;
+            --text: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --muted: #94a3b8;
+            --primary: #3b82f6;
+            --primary-hover: #60a5fa;
+            --primary-soft: rgba(59, 130, 246, 0.18);
+            --success-bg: rgba(34, 197, 94, 0.16);
+            --success-text: #4ade80;
+            --danger-bg: rgba(239, 68, 68, 0.16);
+            --danger-text: #f87171;
+            --warn-bg: rgba(245, 158, 11, 0.16);
+            --warn-text: #fbbf24;
+            --shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+            transition: background 0.15s, color 0.15s;
+        }
+
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            box-shadow: var(--shadow);
+        }
+
+        .topbar-inner {
+            max-width: 1520px;
+            margin: 0 auto;
+            padding: 12px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: var(--primary);
+            color: #ffffff;
+            display: grid;
+            place-items: center;
+            font-weight: 800;
+            font-size: 15px;
+            letter-spacing: -0.02em;
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .brand p {
+            margin: 0;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .container {
+            max-width: 1520px;
+            margin: 0 auto;
+            padding: 20px 24px 48px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 20px;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow);
+        }
+
+        .card-title {
+            margin: 0 0 14px;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .provider-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .provider-pill {
+            padding: 8px 14px;
+            border-radius: 9px;
+            border: 1px solid var(--border-strong);
+            background: var(--surface-soft);
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .provider-pill:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .provider-pill.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            align-items: end;
+        }
+
+        .targets-wrap {
+            grid-column: span 2;
+        }
+
+        @media (max-width: 768px) {
+            .targets-wrap { grid-column: span 1; }
+            .container { padding: 14px 12px 40px; }
+            .topbar-inner { padding: 10px 12px; }
+        }
+
+        label.field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border-strong);
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-size: 14px;
+            outline: none;
+            width: 100%;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-soft);
+        }
+
+        .controls-footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+        }
+
+        .options-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            align-items: center;
+        }
+
+        .check-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13.5px;
+            color: var(--text);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .check-label input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        button {
+            border: 1px solid var(--border-strong);
+            background: var(--surface);
+            color: var(--text);
+            border-radius: 8px;
+            padding: 9px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        button:hover:not(:disabled) {
+            background: var(--surface-soft);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        button.primary {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+            padding: 10px 20px;
+            font-size: 14px;
+        }
+
+        button.primary:hover:not(:disabled) {
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
+            color: #ffffff;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        button.mini {
+            padding: 4px 10px;
+            font-size: 12px;
+            border-radius: 6px;
+        }
+
+        .nav-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 14px;
+            background: var(--surface);
+            padding: 6px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+        }
+
+        .tab-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-size: 13.5px;
+        }
+
+        .tab-btn:hover {
+            background: var(--surface-soft);
+            color: var(--text);
+        }
+
+        .tab-btn.active {
+            background: var(--primary-soft);
+            color: var(--primary);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            background: var(--surface-soft);
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+
+        .badge.ok {
+            background: var(--success-bg);
+            color: var(--success-text);
+            border-color: transparent;
+        }
+
+        .badge.err {
+            background: var(--danger-bg);
+            color: var(--danger-text);
+            border-color: transparent;
+        }
+
+        .badge.run {
+            background: var(--primary-soft);
+            color: var(--primary);
+            border-color: transparent;
+        }
+
+        .badge.warn {
+            background: var(--warn-bg);
+            color: var(--warn-text);
+            border-color: transparent;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .toolbar-left, .toolbar-right {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .search-input-inline {
+            width: 260px !important;
+            padding: 7px 11px !important;
+            font-size: 13px !important;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13.5px;
+        }
+
+        thead th {
+            background: var(--surface-soft);
+            color: var(--text-secondary);
+            text-align: left;
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            padding: 11px 12px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        tbody tr:nth-child(even) {
+            background: var(--surface-soft);
+        }
+
+        tbody tr:hover {
+            background: var(--surface-hover);
+        }
+
+        tbody td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .mono {
+            font-family: var(--mono);
+            font-size: 12.5px;
+        }
+
+        .ip-chip {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 6px;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            font-family: var(--mono);
+            font-size: 12.5px;
+        }
+
+        .err-text {
+            color: var(--danger-text);
+            font-weight: 600;
+        }
+
+        .copy-cell {
+            cursor: pointer;
+            transition: background 0.12s, color 0.12s;
+            border-radius: 6px;
+        }
+
+        .copy-cell:hover {
+            color: var(--primary);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .row-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 16px;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .search-bar-full {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .search-bar-full input[type="text"] {
+            flex: 1 1 340px;
+        }
+
+        .search-bar-full select {
+            width: auto;
+            min-width: 165px;
+        }
+
+        .file-table-wrap {
+            max-height: 560px;
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .file-table-wrap thead th {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
+
+        .raw-viewer {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface-soft);
+            max-height: 560px;
+            overflow: auto;
+            font-family: var(--mono);
+            font-size: 12.5px;
+        }
+
+        .raw-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 12px;
+            border-bottom: 1px solid var(--border);
+            white-space: pre;
+        }
+
+        .raw-row:hover {
+            background: var(--surface-hover);
+        }
+
+        .raw-ln {
+            color: var(--muted);
+            min-width: 62px;
+            user-select: none;
+        }
+
+        .run-tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11.5px;
+            font-weight: 600;
+            background: var(--primary-soft);
+            color: var(--primary);
+            white-space: nowrap;
+        }
+
+        mark.hl {
+            background: #fde047;
+            color: #0f172a;
+            border-radius: 3px;
+            padding: 0 2px;
+        }
+
+        .log-box {
+            background: #0f172a;
+            color: #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 16px;
+            font-family: var(--mono);
+            font-size: 12.5px;
+            max-height: 360px;
+            overflow-y: auto;
+        }
+
+        .log-line {
+            margin: 3px 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .log-line.error { color: #fca5a5; }
+        .log-time { color: #64748b; margin-right: 8px; }
+
+        .history-item {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 10px;
+            overflow: hidden;
+            background: var(--surface);
+        }
+
+        .history-item summary {
+            cursor: pointer;
+            padding: 11px 14px;
+            font-size: 13.5px;
+            font-weight: 600;
+            background: var(--surface-soft);
+            user-select: none;
+        }
+
+        .history-item pre {
+            margin: 0;
+            padding: 12px 14px;
+            font-family: var(--mono);
+            font-size: 12px;
+            overflow-x: auto;
+            color: var(--text);
+        }
+
+        .pagination-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--text);
+            color: var(--surface);
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.2s;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-logo">IP</div>
+                <div>
+                    <h1>Get IP Dashboard</h1>
+                    <p>Xoay proxy, kiểm tra IP gốc và tra cứu toàn bộ lịch sử get-ip.txt</p>
+                </div>
+            </div>
+            <div class="topbar-right">
+                <span id="statusBadge" class="badge">Sẵn sàng</span>
+                <button type="button" id="themeToggleBtn">Chế độ tối</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="card">
+            <div class="card-title">
+                <span>1. Chọn nhà cung cấp &amp; cấu hình xoay</span>
+            </div>
+
+            <div class="provider-pills" id="providerPills">
+                <button type="button" class="provider-pill" data-provider="fasthideproxy">FastHideProxy</button>
+                <button type="button" class="provider-pill" data-provider="nestproxy">NestProxy</button>
+                <button type="button" class="provider-pill" data-provider="kiotproxy">KiotProxy</button>
+                <button type="button" class="provider-pill" data-provider="fproxy">FProxy</button>
+                <button type="button" class="provider-pill" data-provider="ctproxy">CTProxy</button>
+            </div>
+
+            <select id="providerSelect" class="hidden">
+                <option value="fasthideproxy">fasthideproxy</option>
+                <option value="nestproxy">nestproxy</option>
+                <option value="kiotproxy">kiotproxy</option>
+                <option value="fproxy">fproxy</option>
+                <option value="ctproxy">ctproxy</option>
+            </select>
+
+            <div class="controls-grid">
+                <label class="field targets-wrap">
+                    Danh sách STT cần xoay (cách nhau dấu phẩy hoặc gõ "all")
+                    <input id="targetsInput" type="text" placeholder="Ví dụ: 1, 2, 4, 5 hoặc all" />
+                </label>
+
+                <label class="field hidden" id="nestProvinceField">
+                    Tỉnh thành (NestProxy)
+                    <select id="nestProvinceSelect">
+                        <option value="0">0 - Ngẫu nhiên</option>
+                    </select>
+                </label>
+
+                <label class="field hidden" id="fproxyIspField">
+                    Nhà mạng (FProxy)
+                    <select id="fproxyIspSelect"></select>
+                </label>
+
+                <label class="field hidden" id="fproxyRegionField">
+                    Khu vực (FProxy)
+                    <select id="fproxyRegionSelect"></select>
+                </label>
+
+                <label class="field hidden" id="ctproxyRegionField">
+                    Region ID (CTProxy)
+                    <input id="ctproxyRegionInput" type="number" min="0" value="0" />
+                </label>
+
+                <label class="field hidden" id="kiotRegionField">
+                    Region (KiotProxy)
+                    <input id="kiotRegionInput" type="text" placeholder="Để trống hoặc bac / trung / nam" />
+                </label>
+            </div>
+
+            <div class="controls-footer">
+                <div class="options-group">
+                    <label class="check-label">
+                        <input id="saveToFileCheck" type="checkbox" checked />
+                        Lưu kết quả vào <code>output/get-ip.txt</code>
+                    </label>
+
+                    <label class="check-label">
+                        <input id="districtCheck" type="checkbox" />
+                        Tra thêm cột District (IP2Location Web)
+                    </label>
+                </div>
+
+                <div class="btn-group">
+                    <button type="button" id="allTargetsBtn">Chọn "all"</button>
+                    <button type="button" id="defaultTargetsBtn">Mặc định</button>
+                    <button type="button" id="runBtn" class="primary">Xoay &amp; Check Proxy</button>
+                </div>
+            </div>
+        </section>
+
+        <nav class="nav-tabs">
+            <button type="button" class="tab-btn active" data-tab="mainView">Kết quả &amp; Tra cứu get-ip.txt</button>
+            <button type="button" class="tab-btn" data-tab="logsTab">Log tiến trình (<span id="logCount">0</span>)</button>
+            <button type="button" class="tab-btn" data-tab="historyTab">10 phiên gần nhất</button>
+        </nav>
+
+        <div id="mainView">
+        <section id="resultsTab" class="card">
+            <div class="card-title">
+                <span>2. Kết quả hiện tại</span>
+            </div>
+            <div class="toolbar">
+                <div class="toolbar-left" id="summaryStats">
+                    <span class="badge">Chưa chạy</span>
+                </div>
+                <div class="toolbar-right">
+                    <input
+                        id="resultFilterInput"
+                        class="search-input-inline"
+                        type="text"
+                        placeholder="Lọc nhanh kết quả (IP, tỉnh, mạng)..."
+                    />
+                    <select id="resultStatusFilter" style="width:auto; padding:7px 10px; font-size:13px;">
+                        <option value="all">Tất cả trạng thái</option>
+                        <option value="ok">Chỉ proxy sống</option>
+                        <option value="err">Chỉ proxy lỗi</option>
+                    </select>
+                    <button type="button" id="refreshResultsBtn">Làm mới</button>
+                    <button type="button" id="copyProxiesBtn" disabled>Copy IP:PORT sống</button>
+                    <button type="button" id="copyPublicIpsBtn" disabled>Copy IP gốc</button>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr id="tableHeaderRow">
+                            <th>STT</th>
+                            <th>PROXY</th>
+                            <th>IP GỐC</th>
+                            <th>CHECKIP</th>
+                            <th>IP2LOCATION</th>
+                            <th>IP-API</th>
+                            <th>IPINFO</th>
+                            <th>ĐƠN VỊ</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsBody">
+                        <tr>
+                            <td colspan="9" class="empty-state">
+                                Bấm <strong>Xoay &amp; Check Proxy</strong> ở trên để bắt đầu.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="fileTab" class="card">
+            <div class="card-title">
+                <span>3. Tra cứu file <code>output/get-ip.txt</code></span>
+            </div>
+            <div class="search-bar-full">
+                <input
+                    id="fileSearchInput"
+                    type="text"
+                    placeholder="Tìm trong toàn bộ output/get-ip.txt (IP, proxy, tỉnh thành, nhà mạng, ngày giờ, provider...)"
+                />
+                <select id="fileOrderSelect">
+                    <option value="desc">Mới nhất trước</option>
+                    <option value="asc">Từ đầu file</option>
+                </select>
+                <select id="fileViewModeSelect">
+                    <option value="table">Xem dạng bảng (dễ đọc)</option>
+                    <option value="raw">Xem dạng text gốc</option>
+                </select>
+                <button type="button" id="fileSearchBtn" class="primary">Tìm kiếm</button>
+                <button type="button" id="fileClearBtn">Xóa lọc</button>
+                <button type="button" id="fileRefreshBtn">Làm mới</button>
+                <a href="/api/get-ip-file/download" style="text-decoration:none;">
+                    <button type="button">Tải file</button>
+                </a>
+            </div>
+
+            <div class="toolbar">
+                <div class="toolbar-left" id="fileStatsBar">
+                    <span class="badge">Đang tải thông tin file...</span>
+                </div>
+            </div>
+
+            <div id="fileViewerContainer">
+                <div class="empty-state">Đang tải dữ liệu...</div>
+            </div>
+
+            <div class="pagination-bar">
+                <div id="filePageInfo" class="badge">Trang 1 / 1</div>
+                <div class="btn-group">
+                    <button type="button" id="filePrevBtn" disabled>← Trang trước</button>
+                    <button type="button" id="fileNextBtn" disabled>Trang sau →</button>
+                </div>
+            </div>
+        </section>
+        </div>
+
+        <section id="logsTab" class="card hidden">
+            <div class="log-box" id="logBox">
+                <div class="log-line">Chưa có log.</div>
+            </div>
+        </section>
+
+        <section id="historyTab" class="card hidden">
+            <div class="toolbar">
+                <div class="toolbar-left">
+                    <strong>10 lần lưu gần nhất trong <code>output/get-ip.txt</code></strong>
+                </div>
+                <button type="button" id="refreshHistoryBtn">Làm mới lịch sử</button>
+            </div>
+            <div id="historyContainer">
+                <div class="empty-state">Đang tải...</div>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const state = {
+            config: null,
+            currentJobId: null,
+            pollTimer: null,
+            lastResults: [],
+            lastDistrictEnabled: false,
+            lastIsPreview: false,
+            keyLoadSeq: 0,
+            filePage: 1,
+            fileTotalPages: 1,
+            fileSearchTimer: null,
+            lastFileData: null
+        };
+
+        const els = {
+            statusBadge: document.getElementById("statusBadge"),
+            themeToggleBtn: document.getElementById("themeToggleBtn"),
+            providerPills: document.getElementById("providerPills"),
+            providerSelect: document.getElementById("providerSelect"),
+            targetsInput: document.getElementById("targetsInput"),
+            nestProvinceField: document.getElementById("nestProvinceField"),
+            nestProvinceSelect: document.getElementById("nestProvinceSelect"),
+            fproxyIspField: document.getElementById("fproxyIspField"),
+            fproxyIspSelect: document.getElementById("fproxyIspSelect"),
+            fproxyRegionField: document.getElementById("fproxyRegionField"),
+            fproxyRegionSelect: document.getElementById("fproxyRegionSelect"),
+            ctproxyRegionField: document.getElementById("ctproxyRegionField"),
+            ctproxyRegionInput: document.getElementById("ctproxyRegionInput"),
+            kiotRegionField: document.getElementById("kiotRegionField"),
+            kiotRegionInput: document.getElementById("kiotRegionInput"),
+            saveToFileCheck: document.getElementById("saveToFileCheck"),
+            districtCheck: document.getElementById("districtCheck"),
+            allTargetsBtn: document.getElementById("allTargetsBtn"),
+            defaultTargetsBtn: document.getElementById("defaultTargetsBtn"),
+            runBtn: document.getElementById("runBtn"),
+            summaryStats: document.getElementById("summaryStats"),
+            resultFilterInput: document.getElementById("resultFilterInput"),
+            resultStatusFilter: document.getElementById("resultStatusFilter"),
+            tableHeaderRow: document.getElementById("tableHeaderRow"),
+            resultsBody: document.getElementById("resultsBody"),
+            refreshResultsBtn: document.getElementById("refreshResultsBtn"),
+            copyProxiesBtn: document.getElementById("copyProxiesBtn"),
+            copyPublicIpsBtn: document.getElementById("copyPublicIpsBtn"),
+            logBox: document.getElementById("logBox"),
+            logCount: document.getElementById("logCount"),
+            historyContainer: document.getElementById("historyContainer"),
+            refreshHistoryBtn: document.getElementById("refreshHistoryBtn"),
+            fileSearchInput: document.getElementById("fileSearchInput"),
+            fileOrderSelect: document.getElementById("fileOrderSelect"),
+            fileViewModeSelect: document.getElementById("fileViewModeSelect"),
+            fileSearchBtn: document.getElementById("fileSearchBtn"),
+            fileClearBtn: document.getElementById("fileClearBtn"),
+            fileRefreshBtn: document.getElementById("fileRefreshBtn"),
+            fileStatsBar: document.getElementById("fileStatsBar"),
+            fileViewerContainer: document.getElementById("fileViewerContainer"),
+            filePageInfo: document.getElementById("filePageInfo"),
+            filePrevBtn: document.getElementById("filePrevBtn"),
+            fileNextBtn: document.getElementById("fileNextBtn"),
+            toast: document.getElementById("toast")
+        };
+
+        function applyTheme(theme) {
+            const isDark = theme === "dark";
+            document.body.classList.toggle("dark", isDark);
+            els.themeToggleBtn.textContent = isDark ? "Chế độ sáng" : "Chế độ tối";
+            localStorage.setItem("getip_theme", isDark ? "dark" : "light");
+        }
+
+        function showToast(msg) {
+            els.toast.textContent = msg;
+            els.toast.classList.add("show");
+            setTimeout(() => els.toast.classList.remove("show"), 2000);
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function setBadge(text, type = "") {
+            els.statusBadge.textContent = text;
+            els.statusBadge.className = "badge" + (type ? " " + type : "");
+        }
+
+        function selectProvider(provider, shouldLoadKeys = true) {
+            els.providerSelect.value = provider;
+            els.providerPills.querySelectorAll(".provider-pill").forEach(btn => {
+                btn.classList.toggle("active", btn.dataset.provider === provider);
+            });
+            els.nestProvinceField.classList.toggle("hidden", provider !== "nestproxy");
+            els.fproxyIspField.classList.toggle("hidden", provider !== "fproxy");
+            els.fproxyRegionField.classList.toggle("hidden", provider !== "fproxy");
+            els.ctproxyRegionField.classList.toggle("hidden", provider !== "ctproxy");
+            els.kiotRegionField.classList.toggle("hidden", provider !== "kiotproxy");
+            if (shouldLoadKeys && !state.currentJobId) {
+                loadProviderKeys(provider);
+            }
+        }
+
+        async function loadProviderKeys(provider, { forceRefresh = false } = {}) {
+            const seq = ++state.keyLoadSeq;
+            els.refreshResultsBtn.disabled = true;
+            els.refreshResultsBtn.textContent = "Đang làm mới...";
+            setBadge(`Đang tải key & kiểm tra IP (${provider})...`, "run");
+            els.summaryStats.innerHTML = `<span class="badge run">Đang lấy danh sách key &amp; check IP (${escapeHtml(provider)})...</span>`;
+
+            try {
+                const url = `/api/providers/${encodeURIComponent(provider)}/keys${forceRefresh ? "?refresh=1" : ""}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || "Không lấy được danh sách key");
+                }
+                if (seq !== state.keyLoadSeq || state.currentJobId) {
+                    return;
+                }
+
+                const targets = Array.isArray(data.targets) ? data.targets : [];
+                els.targetsInput.value = targets.length > 0 ? targets.join(", ") : "";
+
+                state.lastIsPreview = true;
+                state.lastDistrictEnabled = false;
+                state.lastResults = (data.items || []).map(item => ({
+                    stt: item.stt,
+                    proxy: item.proxy || "-",
+                    publicIP: item.publicIP || "-",
+                    checkIP: item.checkIP || "-",
+                    ip2Location: item.ip2Location || "-",
+                    ipApi: item.ipApi || "-",
+                    ipInfo: item.ipInfo || "-",
+                    organization: item.organization || "-",
+                    keyTooltip: item.info ? `${item.keyLabel} • ${item.info}` : item.keyLabel,
+                    previewStatus: item.status
+                }));
+
+                renderResultsTable();
+                setBadge(`Đã tải ${data.total} key (${provider})`, "ok");
+            } catch (e) {
+                if (seq !== state.keyLoadSeq) return;
+                setBadge(`Lỗi tải key (${provider})`, "err");
+                els.summaryStats.innerHTML = `<span class="badge err">Lỗi tải key: ${escapeHtml(e.message)}</span>`;
+            } finally {
+                if (seq === state.keyLoadSeq) {
+                    els.refreshResultsBtn.disabled = false;
+                    els.refreshResultsBtn.textContent = "Làm mới";
+                }
+            }
+        }
+
+        function getRoutingPayload() {
+            const p = els.providerSelect.value;
+            if (p === "nestproxy") {
+                return { provinceId: Number(els.nestProvinceSelect.value) || 0 };
+            }
+            if (p === "fproxy") {
+                return {
+                    isp: els.fproxyIspSelect.value,
+                    region: Number(els.fproxyRegionSelect.value) || 0
+                };
+            }
+            if (p === "ctproxy") {
+                return { region: Number(els.ctproxyRegionInput.value) || 0 };
+            }
+            if (p === "kiotproxy") {
+                return { region: els.kiotRegionInput.value.trim() };
+            }
+            return null;
+        }
+
+        function formatOrgBadge(org) {
+            const text = String(org || "");
+            if (!text || text === "-") return "-";
+            if (text === "ERROR") return `<span class="err-text">ERROR</span>`;
+            if (/viettel/i.test(text)) return `<span class="badge ok">${escapeHtml(text)}</span>`;
+            if (/vnpt/i.test(text)) return `<span class="badge run">${escapeHtml(text)}</span>`;
+            if (/fpt/i.test(text)) return `<span class="badge warn">${escapeHtml(text)}</span>`;
+            return escapeHtml(text);
+        }
+
+        function copyableAttr(value) {
+            const text = String(value ?? "").trim();
+            if (!text || text === "-") return "";
+            return `class="copy-cell" data-copy="${escapeHtml(text)}" title="Bấm để copy: ${escapeHtml(text)}"`;
+        }
+
+        function normalizeSearch(value) {
+            return String(value ?? "")
+                .replace(/\s+/g, " ")
+                .trim()
+                .toLowerCase();
+        }
+
+        function renderResultsTable() {
+            const allResults = state.lastResults || [];
+            const districtEnabled = state.lastDistrictEnabled;
+            const filterQuery = normalizeSearch(els.resultFilterInput.value);
+            const statusFilter = els.resultStatusFilter.value;
+
+            const headerCols = [
+                "STT", "Trạng thái", "PROXY", "IP GỐC", "CHECKIP", "IP2LOCATION", "IP-API", "IPINFO"
+            ];
+            if (districtEnabled) headerCols.push("DISTRICT");
+            headerCols.push("ĐƠN VỊ", "Thao tác");
+            els.tableHeaderRow.innerHTML = headerCols.map(c => `<th>${escapeHtml(c)}</th>`).join("");
+
+            const okCount = allResults.filter(r => r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-").length;
+            const errCount = allResults.filter(r => r.publicIP === "ERROR").length;
+
+            if (!allResults.length) {
+                els.summaryStats.innerHTML = `<span class="badge">Chưa có key nào</span>`;
+                els.resultsBody.innerHTML = `<tr><td colspan="${headerCols.length}" class="empty-state">Bấm <strong>Xoay &amp; Check Proxy</strong> ở trên để bắt đầu.</td></tr>`;
+                els.copyProxiesBtn.disabled = true;
+                els.copyPublicIpsBtn.disabled = true;
+                return;
+            }
+
+            if (state.lastIsPreview) {
+                const readyCount = allResults.filter(r => r.proxy && r.proxy !== "-").length;
+                els.summaryStats.innerHTML = `
+                    <span class="badge run">Tổng key: ${allResults.length}</span>
+                    <span class="badge ok">Sống: ${okCount}/${readyCount}</span>
+                    ${errCount > 0 ? `<span class="badge err">Lỗi: ${errCount}</span>` : ""}
+                `;
+            } else {
+                els.summaryStats.innerHTML = `
+                    <span class="badge ok">Sống: ${okCount}/${allResults.length}</span>
+                    ${errCount > 0 ? `<span class="badge err">Lỗi: ${errCount}</span>` : ""}
+                `;
+            }
+
+            const hasCopyableProxies = allResults.some(r => r.proxy && r.proxy !== "-" && r.proxy !== "ERROR");
+            els.copyProxiesBtn.disabled = !hasCopyableProxies;
+            els.copyPublicIpsBtn.disabled = okCount === 0;
+
+            const filtered = allResults.filter(r => {
+                const isOk = r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-";
+                if (statusFilter === "ok" && !isOk) return false;
+                if (statusFilter === "err" && r.publicIP !== "ERROR") return false;
+                if (!filterQuery) return true;
+                const haystack = normalizeSearch([
+                    r.stt, r.proxy, r.publicIP, r.checkIP, r.ip2Location, r.ipApi, r.ipInfo, r.district, r.organization
+                ].join(" "));
+                return haystack.includes(filterQuery);
+            });
+
+            if (!filtered.length) {
+                els.resultsBody.innerHTML = `<tr><td colspan="${headerCols.length}" class="empty-state">Không có dòng nào khớp bộ lọc.</td></tr>`;
+                return;
+            }
+
+            els.resultsBody.innerHTML = filtered.map(r => {
+                const isErr = r.publicIP === "ERROR";
+                const isOk = r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-";
+                const cls = v => (v === "ERROR" ? "err-text" : "");
+                let statusBadge;
+                if (isOk) {
+                    statusBadge = `<span class="badge ok">Sống</span>`;
+                } else if (isErr) {
+                    statusBadge = `<span class="badge err">Lỗi</span>`;
+                } else if (state.lastIsPreview) {
+                    if (r.previewStatus === "expired") statusBadge = `<span class="badge warn">Hết hạn</span>`;
+                    else if (r.previewStatus === "ready") statusBadge = `<span class="badge run">Sẵn sàng</span>`;
+                    else statusBadge = `<span class="badge">Chưa xoay</span>`;
+                } else {
+                    statusBadge = `<span class="badge">Chưa check</span>`;
+                }
+
+                const districtCell = districtEnabled
+                    ? `<td class="${cls(r.district)} ${r.district && r.district !== "-" ? "copy-cell" : ""}" ${r.district && r.district !== "-" ? `data-copy="${escapeHtml(r.district)}"` : ""}>${escapeHtml(r.district || "Unknown")}</td>`
+                    : "";
+                const canCopyProxy = r.proxy && r.proxy !== "-" && r.proxy !== "ERROR";
+                const sttTitle = r.keyTooltip ? `title="${escapeHtml(r.keyTooltip)}"` : "";
+
+                const cell = (value, extraClass = "") => {
+                    const v = String(value ?? "-");
+                    const copyOk = v && v !== "-";
+                    const classes = [extraClass, cls(v), copyOk ? "copy-cell" : ""].filter(Boolean).join(" ");
+                    const attrs = copyOk ? `data-copy="${escapeHtml(v)}" title="Bấm để copy: ${escapeHtml(v)}"` : "";
+                    return `<td class="${classes}" ${attrs}>${escapeHtml(v)}</td>`;
+                };
+
+                const chipCell = (value) => {
+                    const v = String(value ?? "-");
+                    const copyOk = v && v !== "-";
+                    const attrs = copyOk ? `class="copy-cell" data-copy="${escapeHtml(v)}" title="Bấm để copy: ${escapeHtml(v)}"` : "";
+                    return `<td ${attrs}><span class="ip-chip ${cls(v)}">${escapeHtml(v)}</span></td>`;
+                };
+
+                const orgText = String(r.organization || "-");
+                const orgCopyAttr = orgText && orgText !== "-" ? copyableAttr(orgText) : "";
+
+                return `
+                    <tr>
+                        <td class="mono" ${sttTitle}>${escapeHtml(r.stt)}</td>
+                        <td>${statusBadge}</td>
+                        ${chipCell(r.proxy)}
+                        ${chipCell(r.publicIP)}
+                        ${cell(r.checkIP)}
+                        ${cell(r.ip2Location)}
+                        ${cell(r.ipApi)}
+                        ${cell(r.ipInfo)}
+                        ${districtCell}
+                        <td ${orgCopyAttr}>${formatOrgBadge(orgText)}</td>
+                        <td>
+                            <div class="row-actions">
+                                <button type="button" class="mini" data-rotate-stt="${escapeHtml(r.stt)}">Xoay</button>
+                                ${canCopyProxy
+                                    ? `<button type="button" class="mini" data-copy="${escapeHtml(r.proxy)}">Copy</button>`
+                                    : ""}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        async function rotateSingleRow(stt, btn) {
+            if (state.currentJobId) {
+                showToast("Đang có tiến trình chạy, vui lòng đợi.");
+                return;
+            }
+
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "Đang xoay...";
+            setBadge(`Đang xoay STT ${stt} (${els.providerSelect.value})...`, "run");
+
+            try {
+                const res = await fetch("/api/rotate-one", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        provider: els.providerSelect.value,
+                        stt,
+                        districtEnabled: els.districtCheck.checked,
+                        saveToFile: els.saveToFileCheck.checked,
+                        routing: getRoutingPayload()
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || "Không xoay được proxy");
+                }
+
+                if (Array.isArray(data.logs) && data.logs.length) {
+                    renderLogs(data.logs);
+                }
+
+                if (data.result) {
+                    const idx = state.lastResults.findIndex(item => Number(item.stt) === Number(stt));
+                    if (idx !== -1) {
+                        const prevTooltip = state.lastResults[idx].keyTooltip;
+                        state.lastResults[idx] = {
+                            ...data.result,
+                            keyTooltip: prevTooltip
+                        };
+                    } else {
+                        state.lastResults.push(data.result);
+                    }
+                    state.lastIsPreview = false;
+                    state.lastDistrictEnabled = Boolean(els.districtCheck.checked);
+                    renderResultsTable();
+                }
+
+                const sec = ((data.durationMs || 0) / 1000).toFixed(1);
+                if (data.warning) {
+                    setBadge(`STT ${stt}: ${data.warning}`, "err");
+                    showToast(data.warning);
+                } else {
+                    setBadge(`Đã xoay STT ${stt} (${sec}s)`, "ok");
+                    showToast(`Đã xoay xong STT ${stt}`);
+                }
+
+                if (els.saveToFileCheck.checked) {
+                    loadHistory();
+                    loadFileView(1);
+                }
+            } catch (e) {
+                setBadge(`Lỗi xoay STT ${stt}: ${e.message}`, "err");
+                showToast("Lỗi: " + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = originalText;
+            }
+        }
+
+        function renderLogs(logs) {
+            els.logCount.textContent = String(logs.length);
+            if (!logs.length) {
+                els.logBox.innerHTML = `<div class="log-line">Chưa có log.</div>`;
+                return;
+            }
+            els.logBox.innerHTML = logs
+                .map(l => `<div class="log-line ${l.level === "error" ? "error" : ""}"><span class="log-time">[${escapeHtml(l.time)}]</span>${escapeHtml(l.text)}</div>`)
+                .join("");
+            els.logBox.scrollTop = els.logBox.scrollHeight;
+        }
+
+        window.copyText = async function (text) {
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast("Đã copy: " + text);
+            } catch {
+                showToast("Không thể truy cập clipboard");
+            }
+        };
+
+        async function loadHistory() {
+            try {
+                const res = await fetch("/api/history");
+                const data = await res.json();
+                const items = data.history || [];
+                if (!items.length) {
+                    els.historyContainer.innerHTML = `<div class="empty-state">Chưa có lịch sử trong output/get-ip.txt</div>`;
+                    return;
+                }
+                els.historyContainer.innerHTML = items.map((item, idx) => `
+                    <details class="history-item" ${idx === 0 ? "open" : ""}>
+                        <summary>${escapeHtml(item.title)}</summary>
+                        <pre>${escapeHtml(item.raw)}</pre>
+                    </details>
+                `).join("");
+            } catch (e) {
+                els.historyContainer.innerHTML = `<div class="empty-state">Lỗi tải lịch sử: ${escapeHtml(e.message)}</div>`;
+            }
+        }
+
+        function formatBytes(bytes) {
+            if (!bytes) return "0 B";
+            if (bytes < 1024) return bytes + " B";
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+            return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+        }
+
+        function highlightText(text, query) {
+            const rawText = String(text ?? "");
+            const q = String(query || "").trim();
+            if (!q) return escapeHtml(rawText);
+
+            const parts = q.includes("\t")
+                ? [q, ...q.split(/\t+/).map(s => s.trim()).filter(Boolean)]
+                : [q];
+
+            const patterns = [...new Set(parts)]
+                .sort((a, b) => b.length - a.length)
+                .map(part =>
+                    part
+                        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+                        .replace(/\s+/g, "\\s+")
+                );
+
+            const regex = new RegExp(`(${patterns.join("|")})`, "gi");
+            let out = "";
+            let lastIndex = 0;
+            let match;
+
+            while ((match = regex.exec(rawText)) !== null) {
+                if (match.index > lastIndex) {
+                    out += escapeHtml(rawText.slice(lastIndex, match.index));
+                }
+                out += `<mark class="hl">${escapeHtml(match[0])}</mark>`;
+                lastIndex = match.index + match[0].length;
+                if (match[0].length === 0) break;
+            }
+
+            if (lastIndex < rawText.length) {
+                out += escapeHtml(rawText.slice(lastIndex));
+            }
+
+            return out;
+        }
+
+        function extractProxyOrIp(lineText) {
+            const proxyMatch = lineText.match(/\b\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\b/);
+            if (proxyMatch) return proxyMatch[0];
+            const ipMatch = lineText.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/);
+            return ipMatch ? ipMatch[0] : "";
+        }
+
+        function parseDataRow(text) {
+            if (!/^\d+\s{2,}/.test(text)) return null;
+            const parts = text.trim().split(/\s{2,}/);
+            if (parts.length < 5) return null;
+            if (parts.length >= 8) {
+                return {
+                    stt: parts[0],
+                    proxy: parts[1],
+                    publicIP: parts[2],
+                    checkIP: parts[3],
+                    ip2Location: parts[4],
+                    ipApi: parts[5],
+                    ipInfo: parts[6],
+                    org: parts.slice(7).join(" - ")
+                };
+            }
+            if (parts.length === 7) {
+                return {
+                    stt: parts[0],
+                    proxy: parts[1],
+                    publicIP: parts[2],
+                    checkIP: parts[3],
+                    ip2Location: parts[4],
+                    ipApi: "-",
+                    ipInfo: parts[5],
+                    org: parts[6]
+                };
+            }
+            return {
+                stt: parts[0],
+                proxy: parts[1],
+                publicIP: parts[2],
+                checkIP: parts[3],
+                ip2Location: parts[4],
+                ipApi: "-",
+                ipInfo: "-",
+                org: parts.slice(5).join(" - ")
+            };
+        }
+
+        function renderFileData(data) {
+            if (!data) return;
+            const query = data.query || "";
+            const items = data.items || [];
+            const mode = els.fileViewModeSelect.value;
+
+            if (!items.length) {
+                els.fileViewerContainer.innerHTML = `<div class="empty-state">Không tìm thấy dòng nào khớp từ khóa "${escapeHtml(query)}".</div>`;
+                return;
+            }
+
+            if (mode === "raw") {
+                els.fileViewerContainer.innerHTML = `
+                    <div class="raw-viewer">
+                        ${items.map(item => {
+                            const copyVal = extractProxyOrIp(item.text);
+                            const runBadge = item.runTitle
+                                ? `<span class="run-tag">${highlightText(item.runTitle, query)}</span>`
+                                : "";
+                            const copyBtn = copyVal
+                                ? `<button type="button" class="mini" onclick="copyText('${escapeHtml(copyVal)}')">Copy</button>`
+                                : "";
+                            return `
+                                <div class="raw-row">
+                                    <span class="raw-ln">#${item.lineNumber}</span>
+                                    ${runBadge}
+                                    <span style="flex:1">${highlightText(item.text, query)}</span>
+                                    ${copyBtn}
+                                </div>
+                            `;
+                        }).join("")}
+                    </div>
+                `;
+                return;
+            }
+
+            const visibleItems = items.filter(item => {
+                const t = item.text.trim();
+                if (/^=+$/.test(t)) return false;
+                if (/^STT\s+PROXY\s+IP GỐC/i.test(t)) return false;
+                return true;
+            });
+
+            if (!visibleItems.length) {
+                els.fileViewerContainer.innerHTML = `<div class="empty-state">Trang này chỉ chứa dòng tiêu đề phân cách — hãy chuyển trang tiếp theo hoặc đổi sang "Xem dạng text gốc".</div>`;
+                return;
+            }
+
+            els.fileViewerContainer.innerHTML = `
+                <div class="file-table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Dòng</th>
+                                <th>Phiên chạy</th>
+                                <th>STT</th>
+                                <th>PROXY</th>
+                                <th>IP GỐC</th>
+                                <th>CHECKIP</th>
+                                <th>IP2LOCATION</th>
+                                <th>IP-API</th>
+                                <th>IPINFO</th>
+                                <th>ĐƠN VỊ</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${visibleItems.map(item => {
+                                const parsed = parseDataRow(item.text);
+                                const runTag = item.runTitle
+                                    ? `<span class="run-tag">${highlightText(item.runTitle, query)}</span>`
+                                    : "-";
+
+                                if (!parsed) {
+                                    return `
+                                        <tr>
+                                            <td class="mono">#${item.lineNumber}</td>
+                                            <td colspan="10">${highlightText(item.text, query)}</td>
+                                        </tr>
+                                    `;
+                                }
+
+                                const isErr = parsed.publicIP === "ERROR";
+                                const errCls = v => (v === "ERROR" ? "err-text" : "");
+                                const copyBtn = !isErr && parsed.proxy !== "ERROR"
+                                    ? `<button type="button" class="mini" onclick="copyText('${escapeHtml(parsed.proxy)}')">Copy</button>`
+                                    : "";
+
+                                return `
+                                    <tr>
+                                        <td class="mono">#${item.lineNumber}</td>
+                                        <td>${runTag}</td>
+                                        <td class="mono">${highlightText(parsed.stt, query)}</td>
+                                        <td><span class="ip-chip ${errCls(parsed.proxy)}">${highlightText(parsed.proxy, query)}</span></td>
+                                        <td><span class="ip-chip ${errCls(parsed.publicIP)}">${highlightText(parsed.publicIP, query)}</span></td>
+                                        <td class="${errCls(parsed.checkIP)}">${highlightText(parsed.checkIP, query)}</td>
+                                        <td class="${errCls(parsed.ip2Location)}">${highlightText(parsed.ip2Location, query)}</td>
+                                        <td class="${errCls(parsed.ipApi)}">${highlightText(parsed.ipApi, query)}</td>
+                                        <td class="${errCls(parsed.ipInfo)}">${highlightText(parsed.ipInfo, query)}</td>
+                                        <td class="${errCls(parsed.org)}">${highlightText(parsed.org, query)}</td>
+                                        <td>${copyBtn}</td>
+                                    </tr>
+                                `;
+                            }).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        async function loadFileView(page = 1) {
+            state.filePage = page;
+            const query = els.fileSearchInput.value.trim();
+            const order = els.fileOrderSelect.value;
+
+            try {
+                const params = new URLSearchParams({
+                    q: query,
+                    page: String(page),
+                    limit: "200",
+                    order
+                });
+                const res = await fetch(`/api/get-ip-file?${params.toString()}`);
+                const data = await res.json();
+
+                state.lastFileData = data;
+                state.filePage = data.page || 1;
+                state.fileTotalPages = data.totalPages || 1;
+
+                els.fileStatsBar.innerHTML = `
+                    <span class="badge">Dung lượng: ${formatBytes(data.fileSizeBytes)}</span>
+                    <span class="badge">Tổng dòng: ${(data.totalLines || 0).toLocaleString("vi-VN")}</span>
+                    <span class="badge ok">${query ? `Tìm thấy: ${(data.totalMatches || 0).toLocaleString("vi-VN")} dòng` : `Tổng mục: ${(data.totalMatches || 0).toLocaleString("vi-VN")} dòng`}</span>
+                `;
+
+                els.filePageInfo.textContent = `Trang ${state.filePage} / ${state.fileTotalPages}`;
+                els.filePrevBtn.disabled = state.filePage <= 1;
+                els.fileNextBtn.disabled = state.filePage >= state.fileTotalPages;
+
+                renderFileData(data);
+            } catch (e) {
+                els.fileViewerContainer.innerHTML = `<div class="empty-state">Lỗi đọc get-ip.txt: ${escapeHtml(e.message)}</div>`;
+            }
+        }
+
+        async function pollJob(jobId) {
+            try {
+                const res = await fetch(`/api/jobs/${jobId}`);
+                const job = await res.json();
+
+                renderLogs(job.logs || []);
+
+                if (job.status === "running") {
+                    const sec = Math.floor((job.durationMs || 0) / 1000);
+                    setBadge(`Đang chạy (${job.provider}) — ${sec}s`, "run");
+                    state.pollTimer = setTimeout(() => pollJob(jobId), 800);
+                    return;
+                }
+
+                els.runBtn.disabled = false;
+                state.currentJobId = null;
+                const sec = ((job.durationMs || 0) / 1000).toFixed(1);
+
+                if (job.status === "completed") {
+                    setBadge(`Hoàn thành (${job.provider}) — ${sec}s`, "ok");
+                    state.lastIsPreview = false;
+                    state.lastResults = job.results || [];
+                    state.lastDistrictEnabled = Boolean(job.districtEnabled);
+                    renderResultsTable();
+                    loadHistory();
+                    loadFileView(1);
+                } else {
+                    setBadge(`Lỗi: ${job.error}`, "err");
+                    showToast("Lỗi: " + job.error);
+                }
+            } catch {
+                els.runBtn.disabled = false;
+                setBadge("Mất kết nối tới server", "err");
+            }
+        }
+
+        async function startRun() {
+            if (state.pollTimer) {
+                clearTimeout(state.pollTimer);
+                state.pollTimer = null;
+            }
+
+            els.runBtn.disabled = true;
+            setBadge("Đang khởi chạy...", "run");
+            renderLogs([]);
+
+            try {
+                const res = await fetch("/api/run", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        provider: els.providerSelect.value,
+                        targets: els.targetsInput.value.trim() || "all",
+                        districtEnabled: els.districtCheck.checked,
+                        saveToFile: els.saveToFileCheck.checked,
+                        routing: getRoutingPayload()
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || "Không thể khởi chạy");
+                }
+                state.currentJobId = data.jobId;
+                pollJob(data.jobId);
+            } catch (e) {
+                els.runBtn.disabled = false;
+                setBadge("Lỗi: " + e.message, "err");
+                showToast(e.message);
+            }
+        }
+
+        async function loadNestProvinces(defaultId) {
+            try {
+                const res = await fetch("/api/nestproxy/provinces");
+                const data = await res.json();
+                const list = data.provinces || [];
+                els.nestProvinceSelect.innerHTML =
+                    `<option value="0">0 - Ngẫu nhiên</option>` +
+                    list.map(p => `<option value="${p.id}">${p.id} - ${escapeHtml(p.name)}</option>`).join("");
+                els.nestProvinceSelect.value = String(defaultId ?? 0);
+            } catch {
+                // Giữ mặc định Ngẫu nhiên
+            }
+        }
+
+        async function init() {
+            applyTheme(localStorage.getItem("getip_theme") || "light");
+
+            const res = await fetch("/api/config");
+            const cfg = await res.json();
+            state.config = cfg;
+
+            selectProvider(cfg.provider || "fasthideproxy", !cfg.activeJobId);
+            if (cfg.activeJobId) {
+                els.targetsInput.value = Array.isArray(cfg.targets)
+                    ? cfg.targets.join(", ")
+                    : String(cfg.targets || "all");
+            }
+            els.districtCheck.checked = Boolean(cfg.districtEnabled);
+
+            const fproxyDefaults = cfg.defaults?.fproxy || {};
+            els.fproxyIspSelect.innerHTML = (fproxyDefaults.isps || [])
+                .map(isp => `<option value="${escapeHtml(isp)}">${escapeHtml(isp)}</option>`)
+                .join("");
+            els.fproxyIspSelect.value = fproxyDefaults.isp || "ALL ISP";
+
+            els.fproxyRegionSelect.innerHTML = (fproxyDefaults.regions || [])
+                .map((name, idx) => `<option value="${idx}">${idx}. ${escapeHtml(name)}</option>`)
+                .join("");
+            els.fproxyRegionSelect.value = String(fproxyDefaults.region ?? 0);
+
+            els.ctproxyRegionInput.value = String(cfg.defaults?.ctproxy?.region ?? 0);
+            els.kiotRegionInput.value = cfg.defaults?.kiotproxy?.region || "";
+
+            loadNestProvinces(cfg.defaults?.nestproxy?.provinceId ?? 0);
+            loadHistory();
+            loadFileView(1);
+
+            if (cfg.activeJobId) {
+                els.runBtn.disabled = true;
+                state.currentJobId = cfg.activeJobId;
+                pollJob(cfg.activeJobId);
+            }
+        }
+
+        els.themeToggleBtn.addEventListener("click", () => {
+            applyTheme(document.body.classList.contains("dark") ? "light" : "dark");
+        });
+
+        els.providerPills.querySelectorAll(".provider-pill").forEach(btn => {
+            btn.addEventListener("click", () => selectProvider(btn.dataset.provider));
+        });
+
+        document.querySelectorAll(".tab-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                const targetId = btn.dataset.tab;
+                ["mainView", "logsTab", "historyTab"].forEach(id => {
+                    document.getElementById(id).classList.toggle("hidden", id !== targetId);
+                });
+            });
+        });
+
+        els.runBtn.addEventListener("click", startRun);
+        els.refreshResultsBtn.addEventListener("click", () => {
+            if (state.currentJobId) {
+                showToast("Đang có tiến trình chạy, vui lòng đợi.");
+                return;
+            }
+            loadProviderKeys(els.providerSelect.value, { forceRefresh: true });
+        });
+        els.refreshHistoryBtn.addEventListener("click", loadHistory);
+        els.resultFilterInput.addEventListener("input", renderResultsTable);
+        els.resultStatusFilter.addEventListener("change", renderResultsTable);
+
+        els.resultsBody.addEventListener("click", e => {
+            const rotateBtn = e.target.closest("[data-rotate-stt]");
+            if (rotateBtn) {
+                const stt = Number(rotateBtn.dataset.rotateStt);
+                if (Number.isInteger(stt) && stt > 0) {
+                    rotateSingleRow(stt, rotateBtn);
+                }
+                return;
+            }
+
+            const copyTarget = e.target.closest("[data-copy]");
+            if (copyTarget && copyTarget.dataset.copy) {
+                window.copyText(copyTarget.dataset.copy);
+            }
+        });
+
+        els.fileSearchBtn.addEventListener("click", () => loadFileView(1));
+        els.fileRefreshBtn.addEventListener("click", () => loadFileView(state.filePage));
+        els.fileOrderSelect.addEventListener("change", () => loadFileView(1));
+        els.fileViewModeSelect.addEventListener("change", () => renderFileData(state.lastFileData));
+        els.fileClearBtn.addEventListener("click", () => {
+            els.fileSearchInput.value = "";
+            loadFileView(1);
+        });
+        els.fileSearchInput.addEventListener("keydown", e => {
+            if (e.key === "Enter") loadFileView(1);
+        });
+        els.fileSearchInput.addEventListener("input", () => {
+            clearTimeout(state.fileSearchTimer);
+            state.fileSearchTimer = setTimeout(() => loadFileView(1), 250);
+        });
+        els.filePrevBtn.addEventListener("click", () => {
+            if (state.filePage > 1) loadFileView(state.filePage - 1);
+        });
+        els.fileNextBtn.addEventListener("click", () => {
+            if (state.filePage < state.fileTotalPages) loadFileView(state.filePage + 1);
+        });
+
+        els.allTargetsBtn.addEventListener("click", () => {
+            els.targetsInput.value = "all";
+        });
+
+        els.defaultTargetsBtn.addEventListener("click", () => {
+            if (!state.config) return;
+            els.targetsInput.value = Array.isArray(state.config.targets)
+                ? state.config.targets.join(", ")
+                : String(state.config.targets || "all");
+        });
+
+        els.copyProxiesBtn.addEventListener("click", () => {
+            const list = state.lastResults
+                .filter(r => r.proxy && r.proxy !== "-" && r.proxy !== "ERROR" && (state.lastIsPreview || (r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED")))
+                .map(r => r.proxy)
+                .join("\n");
+            if (list) window.copyText(list);
+        });
+
+        els.copyPublicIpsBtn.addEventListener("click", () => {
+            const list = state.lastResults
+                .filter(r => r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED")
+                .map(r => r.publicIP)
+                .join("\n");
+            if (list) window.copyText(list);
+        });
+
+        init();
+    </script>
+</body>
+</html>

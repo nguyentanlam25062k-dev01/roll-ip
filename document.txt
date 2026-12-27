@@ -1,0 +1,133 @@
+TÀI LIỆU TỔNG QUAN DỰ ÁN GET_IP
+================================
+
+1. GIỚI THIỆU CHUNG
+-------------------
+- Tên dự án: get_ip (v1.0.0, Node.js)
+- Mục đích: Tự động xoay (rotate) IP proxy từ nhiều nhà cung cấp proxy tại Việt Nam, kiểm tra Public IP thực tế đi qua từng proxy, tra cứu vị trí địa lý / nhà mạng (ISP, ASN) và thông tin quận/huyện (District), sau đó xuất kết quả dạng bảng ra màn hình console và lưu nối tiếp (append) vào file `output/get-ip.txt`.
+- Các thư viện chính (package.json):
+  + axios (^1.20.0): Gửi HTTP request tới API của các nhà cung cấp proxy, API ipify, CheckIP và IP2Location.
+  + cheerio (^1.20.0): Parse HTML trả về từ checkip.com.vn.
+  + dotenv (^18.0.1): Nạp biến môi trường từ file `.env`.
+  + playwright (^1.63.0): Tự động hóa trình duyệt Chromium để xoay proxy trên web (FastHideProxy) và lấy trường District từ trang web ip2location.com.
+  + socks-proxy-agent (^10.1.0): Hỗ trợ kết nối qua proxy SOCKS5 (dùng cho FastHideProxy).
+
+2. CẤU TRÚC THƯ MỤC & FILE
+--------------------------
+get_ip/
+├── index.js                     # Điểm vào chính (entry point) điều phối toàn bộ luồng chạy
+├── package.json                 # Khai báo thông tin dự án và dependencies
+├── .env                         # Biến môi trường chứa API key & tài khoản đăng nhập các provider
+├── .gitignore                   # Hiện chỉ bỏ qua node_modules/**
+├── run-scheduler.ps1            # Script PowerShell chạy định kỳ (đang có điểm chưa đồng bộ, xem mục 6)
+├── test-district.js             # Script test nhanh việc lấy District cho 1 IP cố định (116.108.11.238)
+├── text.txt                     # File ghi chú cá nhân (không tham gia vào mã nguồn chạy)
+├── config/
+│   └── config.js                # Cấu hình tập trung: provider, routing, targets, timeout, retry, browser
+├── providers/
+│   ├── fasthideproxy.js         # Xoay proxy FastHideProxy bằng Playwright (tương tác giao diện web)
+│   ├── fproxy.js                # Xoay proxy FProxy qua REST API (https://fproxy.me/api)
+│   ├── ctproxy.js               # Xoay proxy CTProxy qua REST API (https://catruc.site/api)
+│   └── kiotproxy.js             # Xoay proxy KiotProxy qua REST API (https://api.kiotproxy.com/api)
+├── services/
+│   ├── proxyChecker.js          # Kiểm tra Public IP qua proxy (ipify) và gọi checkip + ip2location
+│   ├── checkip.js               # Cào khu vực/nhà cung cấp/đơn vị từ checkip.com.vn
+│   ├── ip2location.js           # Tra cứu region/city/district/ISP/ASN qua API api.ip2location.io
+│   └── ip2locationWeb.js        # Cào trường District từ web www.ip2location.com bằng Playwright
+├── utils/
+│   ├── output.js                # Định dạng bảng kết quả, in console và append vào output/get-ip.txt
+│   └── sleep.js                 # Hàm Promise sleep(ms)
+└── output/
+    └── get-ip.txt               # File lưu lịch sử kết quả các lần chạy (~9.8 MB)
+
+3. LUỒNG HOẠT ĐỘNG CHÍNH (index.js)
+-----------------------------------
+Khi chạy `node index.js`, chương trình thực hiện tuần tự 3 bước:
+
+Bước 1 - Xoay proxy (Rotate):
+  - Đọc `config.rotate.provider` để chọn hàm xoay tương ứng:
+    + "fproxy"        -> rotateFProxyProxies()
+    + "ctproxy"       -> rotateCTProxyProxies()
+    + "kiotproxy"     -> rotateKiotProxyProxies()
+    + mặc định / khác -> rotateFastHideProxies() ("fasthideproxy")
+  - Trả về mảng danh sách chuỗi proxy (`IP:PORT`) theo thứ tự STT (1..N). Các STT không nằm trong `config.rotate.targets` sẽ được bỏ qua hoặc giữ nguyên giá trị cũ.
+
+Bước 2 - Kiểm tra proxy & tra cứu thông tin IP:
+  - Gọi `checkProxies(proxies, config.rotate.targets)` trong `services/proxyChecker.js`.
+  - Các STT không thuộc `targets` được đánh dấu `SKIPPED`.
+  - Với các proxy thuộc `targets`, chạy song song (`Promise.all`):
+    a) Lấy Public IP qua `https://api.ipify.org?format=json` (thử lại tối đa 3 lần, mỗi lần cách nhau 2 giây):
+       - Nếu provider là fproxy / ctproxy / kiotproxy -> kết nối dạng HTTP proxy (`axios` proxy config).
+       - Các provider khác (fasthideproxy) -> kết nối dạng SOCKS5 (`SocksProxyAgent` với `socks5h://`).
+    b) Nếu lấy được Public IP, chạy đồng thời (`Promise.allSettled`):
+       - `getCheckIPLocation(publicIP)`: Lấy `Khu vực` từ `https://checkip.com.vn/locator`.
+       - `getIP2Location(publicIP)`: Lấy `region_name`, `city_name`, `as`, `asn` từ `https://api.ip2location.io/`.
+  - Nếu `config.district.enabled` là `true`:
+    + Gọi `getDistrictsFromIP2Location(results)` trong `services/ip2locationWeb.js` (dùng Playwright mở Chromium headless duyệt lần lượt từng `publicIP` trên `https://www.ip2location.com/<ip>`) để lấy cột `District`.
+
+Bước 3 - Xuất kết quả:
+  - Gọi `printAndSaveResults(results)` trong `utils/output.js`:
+    + Lọc các dòng thuộc `config.rotate.targets` (hoặc tất cả nếu `targets === "all"`).
+    + Tạo bảng với các cột: `STT`, `PROXY`, `IP GỐC`, `CHECKIP`, `IP2LOCATION`, `DISTRICT` (nếu bật), `ĐƠN VỊ`.
+    + In bảng ra console và append vào `output/get-ip.txt`.
+
+4. CHI TIẾT CÁC NHÀ CUNG CẤP PROXY (PROVIDERS)
+----------------------------------------------
+a) FastHideProxy (`providers/fasthideproxy.js`):
+   - Cơ chế: Dùng Playwright mở Chromium (`config.browser.headless`, mặc định `false`).
+   - Đăng nhập tại `fasthideproxy.com/Account/Login`, chuyển tới `/member-dashboard`.
+   - Đọc bảng Ant Design (`tbody.ant-table-tbody tr.ant-table-row`), lấy proxy cũ từ cột `Địa chỉ proxy`.
+   - Bấm nút xoay (`button:has(span.anticon-sync)`) cho các STT nằm trong `targets`, nghỉ `clickDelay` (600ms) giữa mỗi lần bấm.
+   - Chờ `initialWait` (13s), sau đó lặp kiểm tra mỗi `recheckWait` (5s) tới tối đa `maxWait` (23s) xem địa chỉ proxy có thay đổi so với proxy cũ không. Proxy nào chưa đổi khi hết thời gian chờ sẽ dùng lại proxy cũ.
+
+b) FProxy (`providers/fproxy.js`):
+   - Cơ chế: Gọi REST API `https://fproxy.me/api`.
+   - Quy trình: `POST /auth/login` (lấy Bearer token và `buyer_id`) -> `GET /orders` (đảo ngược mảng để khớp STT trên web) -> `GET /proxy/usage`.
+   - Với từng target cần xoay:
+     + Cho phép cấu hình `routing.default` và override từng STT trong `routing.rows` (thuộc tính `isp` và `region`).
+     + Nếu `isp` khác `"ALL ISP"`, gọi `POST /proxy/update-settings` để cập nhật `domain` (`0`: ALL ISP, `1`: VNPT, `2`: VIETTEL, `3`: FPT, `4`: 4G).
+     + Gọi `GET /getnew` với `api_key` và `location` (`region` từ 0 đến 46).
+
+c) CTProxy (`providers/ctproxy.js`):
+   - Cơ chế: Gọi REST API `https://catruc.site/api`.
+   - Quy trình: `POST /auth/login` -> `GET /orders` (đảo ngược mảng) -> `GET /getnew` với `api_key`, `location` (số nguyên, mặc định 0) và tùy chọn `ip_allow` (lấy từ `rowRouting.ipAllow` hoặc `config.ctproxy.ipAllow`).
+   - Hỗ trợ `routing.default` và `routing.rows` theo `target`.
+
+d) KiotProxy (`providers/kiotproxy.js`):
+   - Cơ chế: Gọi REST API `https://api.kiotproxy.com/api`.
+   - Quy trình: `POST /authenticate` (lấy `accessToken`) -> `GET /my/keys` (`pageIndex: 1, pageSize: 100`) -> `GET /v1/proxies/new` với `key` và tùy chọn `region` (chuỗi, ví dụ `"trung"`).
+   - Ưu tiên lấy proxy từ `data.http` -> `data.socks5` -> `data.ip:data.httpPort`.
+
+5. CẤU HÌNH & BIẾN MÔI TRƯỜNG
+-----------------------------
+- File `config/config.js` tập trung toàn bộ cấu hình:
+  + `rotate.provider`: Hiện đang đặt là `"fasthideproxy"`.
+  + `rotate.targets`: Danh sách STT cần xoay & kiểm tra (hiện tại `[1..17, 19, 20]`, bỏ qua 18) hoặc `"all"`.
+  + `rotate.clickDelay` (600ms), `initialWait` (13000ms), `recheckWait` (5000ms), `maxWait` (23000ms).
+  + `proxy.timeout` (15000ms): Timeout khi lấy Public IP.
+  + `location`: `timeout` (10000ms), `retry` (3), `retryDelay` (2000ms) áp dụng cho CheckIP và IP2Location API.
+  + `district.enabled`: `true` (bật cào District từ web IP2Location).
+  + `browser.headless`: `false` (hiển thị cửa sổ trình duyệt khi chạy FastHideProxy).
+- File `.env` khai báo các biến (không ghi giá trị nhạy cảm vào tài liệu này):
+  + `IP2LOCATION_API_KEY`
+  + `FASTHIDE_EMAIL`, `FASTHIDE_PASSWORD`
+  + `FPROXY_EMAIL` (fallback `FPROXY_USERNAME` / `FASTHIDE_EMAIL`), `FPROXY_PASSWORD` (fallback `FASTHIDE_PASSWORD`)
+  + `CTPROXY_EMAIL` (fallback `FASTHIDE_EMAIL`), `CTPROXY_PASSWORD` (fallback `FASTHIDE_PASSWORD`)
+  + `KIOTPROXY_USERNAME`, `KIOTPROXY_PASSWORD`
+  + Ngoài ra `config.js` có đọc `CTPROXY_IP_ALLOW` (tùy chọn).
+
+6. CÁC ĐIỂM CẦN LƯU Ý / CHƯA ĐỒNG BỘ TRONG MÃ NGUỒN
+---------------------------------------------------
+1. `run-scheduler.ps1`:
+   - Đang gọi lệnh `node .\fasthideproxy.js`, trong khi file hiện nằm ở `providers/fasthideproxy.js` (chỉ export hàm) và điểm chạy chính hiện tại là `index.js`.
+   - Tham số cấu hình trong script là `$endTime = $startTime.AddHours(5)` (chạy 5 tiếng) và `$intervalSeconds = 120` (2 phút), nhưng dòng thông báo in ra lại ghi "Chu ky: 3 phut" và "DA CHAY DU 1 TIENG".
+2. `package.json`:
+   - Trường `"main"` vẫn ghi `"fasthideproxy.js"` thay vì `"index.js"`.
+3. Bảo mật thông tin & log:
+   - `.gitignore` chỉ bỏ qua `node_modules/**`, chưa bỏ qua `.env` và `output/`.
+   - Trong `providers/fproxy.js` (`formatApiDetails`) và `providers/ctproxy.js` (`ctproxyRequest`), việc mask `api_key`, `password`, `token` khi log console chưa được bật (hoặc đang bị comment), nên có thể in thông tin nhạy cảm ra terminal khi chạy.
+4. `services/ip2locationWeb.js`:
+   - Cào District chạy tuần tự từng IP trên 1 tab Playwright với độ trễ cố định (2s chờ trang render + 1s nghỉ giữa các IP), nên sẽ mất thời gian tỉ lệ thuận với số lượng proxy.
+   - Dự án đồng thời có sẵn `services/ip2location.js` (API `api.ip2location.io` cũng trả về `data.district`), nhưng `proxyChecker.js` chưa dùng trường `district` từ API này mà đang lấy District qua trình duyệt web (`ip2locationWeb.js`).
+5. `text.txt`:
+   - Chứa ghi chú nghiệp vụ/kinh nghiệm cá nhân của người dùng (về tài khoản ngân hàng, đầu IP, các trang game/khuyến mãi), không liên quan đến logic thực thi của code.
