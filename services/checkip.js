@@ -1,16 +1,24 @@
+const https = require("https");
 const axios = require("axios");
 const cheerio = require("cheerio");
 
 const config = require("../config/config");
 const sleep = require("../utils/sleep");
+const { createLimiter } = require("../utils/concurrency");
 
+const httpsAgent = new https.Agent({
+    keepAlive: true,
+    maxSockets: 5
+});
+const limitCheckIP = createLimiter(5);
 
-async function requestCheckIP(ip) {
+async function requestCheckIP(ip, timeout) {
 
-    const response = await axios.get(
+    const response = await limitCheckIP(() => axios.get(
         `https://checkip.com.vn/locator?host=${encodeURIComponent(ip)}`,
         {
-            timeout: config.location.timeout,
+            timeout: timeout ?? config.location.timeout,
+            httpsAgent,
 
             headers: {
                 "User-Agent":
@@ -19,7 +27,7 @@ async function requestCheckIP(ip) {
                     "Chrome/153.0.0.0 Safari/537.36"
             }
         }
-    );
+    ));
 
     const $ = cheerio.load(response.data);
 
@@ -73,19 +81,18 @@ async function requestCheckIP(ip) {
 }
 
 
-async function getCheckIPLocation(ip) {
+async function getCheckIPLocation(ip, options = {}) {
 
-    const {
-        retry,
-        retryDelay
-    } = config.location;
+    const retry = options.retry ?? config.location.retry;
+    const retryDelay = options.retryDelay ?? config.location.retryDelay;
+    const timeout = options.timeout ?? config.location.timeout;
 
 
     for (let attempt = 1; attempt <= retry; attempt++) {
 
         try {
 
-            return await requestCheckIP(ip);
+            return await requestCheckIP(ip, timeout);
 
         } catch (error) {
 

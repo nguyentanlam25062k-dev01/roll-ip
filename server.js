@@ -6,7 +6,8 @@ const axios = require("axios");
 
 const config = require("./config/config");
 const { runPipeline, PROVIDERS } = require("./services/runner");
-const { getProviderKeys } = require("./services/providerKeys");
+const { getProviderKeys, PREVIEW_CHECK_OPTIONS } = require("./services/providerKeys");
+const { checkProxy } = require("./services/proxyChecker");
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = "127.0.0.1";
@@ -445,8 +446,9 @@ const server = http.createServer(async (req, res) => {
         if (req.method === "GET" && /^\/api\/providers\/[^/]+\/keys$/.test(pathname)) {
             const provider = pathname.split("/")[3];
             const forceRefresh = reqUrl.searchParams.get("refresh") === "1";
+            const skipCheck = reqUrl.searchParams.get("skipCheck") === "1";
             const [keyData, index] = await Promise.all([
-                getProviderKeys(provider, { forceRefresh }),
+                getProviderKeys(provider, { forceRefresh, skipCheck }),
                 loadIndexedOutputFile()
             ]);
             keyData.items = (keyData.items || []).map(item => ({
@@ -456,6 +458,42 @@ const server = http.createServer(async (req, res) => {
                 })
             }));
             sendJson(res, 200, keyData);
+            return;
+        }
+
+        if (req.method === "POST" && pathname === "/api/check-proxies") {
+            const body = await readJsonBody(req);
+            const provider = PROVIDERS.includes(body.provider)
+                ? body.provider
+                : config.rotate.provider;
+            const rawItems = Array.isArray(body.items) ? body.items : [];
+            const validItems = rawItems
+                .filter(item => item && Number.isInteger(Number(item.stt)) && item.proxy)
+                .slice(0, 50);
+
+            const [checkedList, index] = await Promise.all([
+                Promise.all(
+                    validItems.map(item =>
+                        checkProxy(
+                            String(item.proxy),
+                            Number(item.stt) - 1,
+                            validItems.length,
+                            provider,
+                            PREVIEW_CHECK_OPTIONS
+                        )
+                    )
+                ),
+                loadIndexedOutputFile()
+            ]);
+
+            const results = checkedList.map(row => ({
+                ...row,
+                duplicateCheck: buildDuplicateCheckFromIndex(index, row.publicIP, {
+                    savedInCurrentRun: false
+                })
+            }));
+
+            sendJson(res, 200, { results });
             return;
         }
 

@@ -1324,11 +1324,13 @@
             els.refreshResultsBtn.disabled = true;
             els.refreshResultsBtn.textContent = "Đang làm mới...";
             els.defaultTargetsBtn.disabled = true;
-            setBadge(`Đang tải key & kiểm tra IP (${provider})...`, "run");
-            els.summaryStats.innerHTML = `<span class="badge run">Đang lấy danh sách key &amp; check IP (${escapeHtml(provider)})...</span>`;
+            setBadge(`Đang tải danh sách key (${provider})...`, "run");
+            els.summaryStats.innerHTML = `<span class="badge run">Đang lấy danh sách key (${escapeHtml(provider)})...</span>`;
 
             try {
-                const url = `/api/providers/${encodeURIComponent(provider)}/keys${forceRefresh ? "?refresh=1" : ""}`;
+                const params = new URLSearchParams({ skipCheck: "1" });
+                if (forceRefresh) params.set("refresh", "1");
+                const url = `/api/providers/${encodeURIComponent(provider)}/keys?${params.toString()}`;
                 const res = await fetch(url);
                 const data = await res.json();
                 if (!res.ok) {
@@ -1357,7 +1359,81 @@
                     duplicateCheck: item.duplicateCheck || null
                 }));
 
+                const pendingItems = state.lastResults.filter(
+                    r => r.proxy && r.proxy !== "-" && (!r.publicIP || r.publicIP === "-")
+                );
+                for (const r of pendingItems) {
+                    r.previewChecking = true;
+                }
+
                 renderResultsTable();
+
+                if (!pendingItems.length) {
+                    hydrateMissingDuplicateChecks({ savedInCurrentRun: false });
+                    setBadge(`Đã tải ${data.total} key (${provider})`, "ok");
+                    return;
+                }
+
+                const chunkSize = 5;
+                const chunks = [];
+                for (let i = 0; i < pendingItems.length; i += chunkSize) {
+                    chunks.push(pendingItems.slice(i, i + chunkSize));
+                }
+
+                let checkedCount = 0;
+                const totalToCheck = pendingItems.length;
+                setBadge(`Đã tải ${data.total} key — đang check IP (0/${totalToCheck})...`, "run");
+
+                let chunkCursor = 0;
+                const parallelBatches = Math.min(2, chunks.length);
+                await Promise.all(
+                    Array.from({ length: parallelBatches }, async () => {
+                        while (chunkCursor < chunks.length) {
+                            if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                            const batch = chunks[chunkCursor++];
+                            try {
+                                const checkRes = await fetch("/api/check-proxies", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                        provider,
+                                        items: batch.map(b => ({ stt: b.stt, proxy: b.proxy }))
+                                    })
+                                });
+                                const checkData = await checkRes.json();
+                                if (seq !== state.keyLoadSeq || state.currentJobId) return;
+
+                                if (checkRes.ok && Array.isArray(checkData.results)) {
+                                    const byStt = new Map(checkData.results.map(item => [Number(item.stt), item]));
+                                    for (const row of batch) {
+                                        row.previewChecking = false;
+                                        const found = byStt.get(Number(row.stt));
+                                        if (found) {
+                                            row.publicIP = found.publicIP || "-";
+                                            row.checkIP = found.checkIP || "-";
+                                            row.ip2Location = found.ip2Location || "-";
+                                            row.ipApi = found.ipApi || "-";
+                                            row.ipInfo = found.ipInfo || "-";
+                                            row.organization = found.organization || "-";
+                                            row.duplicateCheck = found.duplicateCheck || null;
+                                        }
+                                    }
+                                } else {
+                                    for (const row of batch) row.previewChecking = false;
+                                }
+                            } catch {
+                                for (const row of batch) row.previewChecking = false;
+                            }
+
+                            checkedCount += batch.length;
+                            if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                            renderResultsTable();
+                            setBadge(`Đang check IP (${checkedCount}/${totalToCheck}) — ${provider}`, "run");
+                        }
+                    })
+                );
+
+                if (seq !== state.keyLoadSeq || state.currentJobId) return;
                 hydrateMissingDuplicateChecks({ savedInCurrentRun: false });
                 setBadge(`Đã tải ${data.total} key (${provider})`, "ok");
             } catch (e) {
@@ -1604,7 +1680,8 @@
                 } else if (isErr) {
                     statusBadge = `<span class="badge err">Lỗi</span>`;
                 } else if (state.lastIsPreview) {
-                    if (r.previewStatus === "expired") statusBadge = `<span class="badge warn">Hết hạn</span>`;
+                    if (r.previewChecking) statusBadge = `<span class="badge run">Đang check...</span>`;
+                    else if (r.previewStatus === "expired") statusBadge = `<span class="badge warn">Hết hạn</span>`;
                     else if (r.previewStatus === "ready") statusBadge = `<span class="badge run">Sẵn sàng</span>`;
                     else statusBadge = `<span class="badge">Chưa xoay</span>`;
                 } else {

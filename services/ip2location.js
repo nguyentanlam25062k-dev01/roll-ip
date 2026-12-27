@@ -1,12 +1,16 @@
+const https = require("https");
 const axios = require("axios");
 
 const config = require("../config/config");
 const sleep = require("../utils/sleep");
+const { createLimiter } = require("../utils/concurrency");
 
+const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 8 });
+const limitIP2Location = createLimiter(8);
 
-async function requestIP2Location(ip) {
+async function requestIP2Location(ip, timeout) {
 
-    const response = await axios.get(
+    const response = await limitIP2Location(() => axios.get(
         "https://api.ip2location.io/",
         {
             params: {
@@ -14,10 +18,10 @@ async function requestIP2Location(ip) {
                 ip,
                 format: "json"
             },
-
-            timeout: config.location.timeout
+            httpsAgent,
+            timeout: timeout ?? config.location.timeout
         }
-    );
+    ));
 
     const data = response.data;
 
@@ -50,19 +54,18 @@ async function requestIP2Location(ip) {
 }
 
 
-async function getIP2Location(ip) {
+async function getIP2Location(ip, options = {}) {
 
-    const {
-        retry,
-        retryDelay
-    } = config.location;
+    const retry = options.retry ?? config.location.retry;
+    const retryDelay = options.retryDelay ?? config.location.retryDelay;
+    const timeout = options.timeout ?? config.location.timeout;
 
 
     for (let attempt = 1; attempt <= retry; attempt++) {
 
         try {
 
-            return await requestIP2Location(ip);
+            return await requestIP2Location(ip, timeout);
 
         } catch (error) {
 

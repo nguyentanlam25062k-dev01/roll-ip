@@ -18,6 +18,28 @@ const {
     getIPInfoLocation
 } = require("./extraGeoIp");
 
+const GEO_CACHE_TTL_MS = 15 * 60 * 1000;
+const GEO_CACHE_MAX = 500;
+const geoCache = new Map();
+
+function getCachedGeo(ip) {
+    const entry = geoCache.get(ip);
+    if (!entry) return null;
+    if (Date.now() - entry.ts > GEO_CACHE_TTL_MS) {
+        geoCache.delete(ip);
+        return null;
+    }
+    return entry.value;
+}
+
+function setCachedGeo(ip, value) {
+    if (geoCache.size >= GEO_CACHE_MAX) {
+        const oldestKey = geoCache.keys().next().value;
+        geoCache.delete(oldestKey);
+    }
+    geoCache.set(ip, { ts: Date.now(), value });
+}
+
 function createStatusResult(stt, proxy, status) {
     return {
         stt,
@@ -51,10 +73,11 @@ const IP_CHECK_ENDPOINTS = [
 ];
 
 
-async function getPublicIP(proxy, providerOverride = null) {
+async function getPublicIP(proxy, providerOverride = null, options = {}) {
 
-    const maxAttempts = config.proxy.retry ?? 3;
-    const retryDelay = config.proxy.retryDelay ?? 3000;
+    const maxAttempts = options.proxyRetry ?? config.proxy.retry ?? 3;
+    const retryDelay = options.proxyRetryDelay ?? config.proxy.retryDelay ?? 3000;
+    const timeout = options.proxyTimeout ?? config.proxy.timeout;
     const activeProvider = providerOverride || config.rotate.provider;
 
     for (
@@ -69,7 +92,7 @@ async function getPublicIP(proxy, providerOverride = null) {
             }
 
             const requestConfig = {
-                timeout: config.proxy.timeout
+                timeout
             };
 
             if (["fproxy", "ctproxy", "kiotproxy", "nestproxy"].includes(activeProvider)) {
@@ -126,7 +149,8 @@ async function checkProxy(
     proxy,
     index,
     total,
-    providerOverride = null
+    providerOverride = null,
+    options = {}
 ) {
     let publicIP = "ERROR";
 
@@ -134,7 +158,7 @@ async function checkProxy(
     // PUBLIC IP
     // =========================
     try {
-        publicIP = await getPublicIP(proxy, providerOverride);
+        publicIP = await getPublicIP(proxy, providerOverride, options);
     } catch (error) {
         // Giữ publicIP = "ERROR"
     }
@@ -145,6 +169,24 @@ async function checkProxy(
     if (publicIP === "ERROR") {
         return createStatusResult(index + 1, proxy, "ERROR");
     }
+
+    if (options.useGeoCache !== false) {
+        const cached = getCachedGeo(publicIP);
+        if (cached) {
+            return {
+                stt: index + 1,
+                proxy,
+                publicIP,
+                ...cached
+            };
+        }
+    }
+
+    const locOptions = {
+        timeout: options.locationTimeout ?? config.location.timeout,
+        retry: options.locationRetry ?? config.location.retry,
+        retryDelay: options.locationRetryDelay ?? config.location.retryDelay
+    };
 
 
     // =========================
@@ -167,10 +209,10 @@ async function checkProxy(
         ipApiResult,
         ipInfoResult
     ] = await Promise.allSettled([
-        getCheckIPLocation(publicIP),
-        getIP2Location(publicIP),
-        getIPApiLocation(publicIP),
-        getIPInfoLocation(publicIP)
+        getCheckIPLocation(publicIP, locOptions),
+        getIP2Location(publicIP, locOptions),
+        getIPApiLocation(publicIP, locOptions),
+        getIPInfoLocation(publicIP, locOptions)
     ]);
 
 
@@ -245,6 +287,20 @@ async function checkProxy(
     // =========================
     // KẾT QUẢ
     // =========================
+    if (
+        options.useGeoCache !== false &&
+        checkIPText !== "ERROR" &&
+        ip2LocationText !== "ERROR"
+    ) {
+        setCachedGeo(publicIP, {
+            checkIP: checkIPText,
+            ip2Location: ip2LocationText,
+            ipApi: ipApiText,
+            ipInfo: ipInfoText,
+            organization
+        });
+    }
+
     return {
         stt: index + 1,
         proxy,
@@ -257,7 +313,7 @@ async function checkProxy(
     };
 }
 
-async function checkProxies(proxies, targets = "all", providerOverride = null) {
+async function checkProxies(proxies, targets = "all", providerOverride = null, options = {}) {
     const shouldCheck =
         targets === "all"
             ? () => true
@@ -269,7 +325,7 @@ async function checkProxies(proxies, targets = "all", providerOverride = null) {
                 createStatusResult(index + 1, proxy || "ERROR", "SKIPPED")
             )
             : proxy
-                ? checkProxy(proxy, index, proxies.length, providerOverride)
+                ? checkProxy(proxy, index, proxies.length, providerOverride, options)
                 : Promise.resolve(
                     createStatusResult(index + 1, "ERROR", "ERROR")
                 )
@@ -298,5 +354,6 @@ async function getDevicePublicIP() {
 
 module.exports = {
     checkProxies,
+    checkProxy,
     getDevicePublicIP
 };

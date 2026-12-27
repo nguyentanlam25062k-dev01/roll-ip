@@ -5,6 +5,17 @@ const { getDevicePublicIP, checkProxies } = require("./proxyChecker");
 const { getFastHideTokens } = require("./fasthideTokens");
 
 const PROXY_REGEX = /^\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}$/;
+const PREVIEW_CHECK_OPTIONS = {
+    proxyTimeout: 6000,
+    proxyRetry: 2,
+    proxyRetryDelay: 400,
+    locationTimeout: 6000,
+    locationRetry: 2,
+    locationRetryDelay: 500,
+    useGeoCache: true
+};
+
+let cachedNestApiKey = "";
 
 async function getFastHideKeys({ forceRefresh = false } = {}) {
     const { apiUrl, deviceIp } = config.fasthide;
@@ -49,35 +60,54 @@ async function getFastHideKeys({ forceRefresh = false } = {}) {
     return items;
 }
 
+async function loginNestProxyApiKey(baseUrl, email, password) {
+    if (!email || !password) {
+        throw new Error("Chưa cấu hình NESTPROXY_EMAIL hoặc NESTPROXY_PASSWORD");
+    }
+    const login = await axios.post(
+        `${baseUrl}/auth/login`,
+        {
+            identifier: email,
+            password,
+            loginMethod: "password",
+            forceResendOtp: false
+        },
+        { timeout: 15000 }
+    );
+    const key = login.data?.apiKey;
+    if (!key) {
+        throw new Error("Không lấy được apiKey từ NestProxy");
+    }
+    cachedNestApiKey = key;
+    return key;
+}
+
 async function getNestProxyKeys() {
     const { email, password, apiKey: configuredApiKey, apiBaseUrl } = config.nestproxy;
     const baseUrl = apiBaseUrl || "https://nestproxy.com/api";
-    let userApiKey = configuredApiKey;
+    let userApiKey = configuredApiKey || cachedNestApiKey;
 
     if (!userApiKey) {
-        if (!email || !password) {
-            throw new Error("Chưa cấu hình NESTPROXY_EMAIL hoặc NESTPROXY_PASSWORD");
-        }
-        const login = await axios.post(
-            `${baseUrl}/auth/login`,
-            {
-                identifier: email,
-                password,
-                loginMethod: "password",
-                forceResendOtp: false
-            },
-            { timeout: 15000 }
-        );
-        userApiKey = login.data?.apiKey;
-        if (!userApiKey) {
-            throw new Error("Không lấy được apiKey từ NestProxy");
-        }
+        userApiKey = await loginNestProxyApiKey(baseUrl, email, password);
     }
 
-    const keysRes = await axios.get(`${baseUrl}/client/key/list-v2`, {
-        headers: { "user-api-key": userApiKey },
-        timeout: 15000
-    });
+    let keysRes;
+    try {
+        keysRes = await axios.get(`${baseUrl}/client/key/list-v2`, {
+            headers: { "user-api-key": userApiKey },
+            timeout: 15000
+        });
+    } catch (err) {
+        if (!configuredApiKey && (err.response?.status === 401 || err.response?.status === 403)) {
+            userApiKey = await loginNestProxyApiKey(baseUrl, email, password);
+            keysRes = await axios.get(`${baseUrl}/client/key/list-v2`, {
+                headers: { "user-api-key": userApiKey },
+                timeout: 15000
+            });
+        } else {
+            throw err;
+        }
+    }
 
     const allKeys = Array.isArray(keysRes.data) ? keysRes.data : (keysRes.data?.data || []);
     const activeKeys = allKeys.filter(item => item && item.isActive !== false);
@@ -221,6 +251,23 @@ async function getProviderKeys(provider, options = {}) {
     const items = await fetcher(options);
     const targets = items.map(item => item.stt);
 
+    if (options.skipCheck) {
+        return {
+            provider,
+            total: items.length,
+            targets,
+            items: items.map(item => ({
+                ...item,
+                publicIP: "-",
+                checkIP: "-",
+                ip2Location: "-",
+                ipApi: "-",
+                ipInfo: "-",
+                organization: "-"
+            }))
+        };
+    }
+
     const proxyList = items.map(item => item.proxy || null);
     const checkTargets = items
         .filter(item => Boolean(item.proxy))
@@ -228,7 +275,7 @@ async function getProviderKeys(provider, options = {}) {
 
     let checkedByStt = new Map();
     if (checkTargets.length > 0) {
-        const checked = await checkProxies(proxyList, checkTargets, provider);
+        const checked = await checkProxies(proxyList, checkTargets, provider, PREVIEW_CHECK_OPTIONS);
         checkedByStt = new Map(checked.map(row => [row.stt, row]));
     }
 
@@ -265,5 +312,6 @@ async function getProviderKeys(provider, options = {}) {
 }
 
 module.exports = {
-    getProviderKeys
+    getProviderKeys,
+    PREVIEW_CHECK_OPTIONS
 };
