@@ -1040,6 +1040,9 @@
             config: null,
             currentJobId: null,
             pollTimer: null,
+            jobEventSource: null,
+            runClockTimer: null,
+            currentLogs: [],
             lastResults: [],
             lastDistrictEnabled: false,
             lastIsPreview: false,
@@ -1374,66 +1377,130 @@
                     return;
                 }
 
-                const chunkSize = 5;
-                const chunks = [];
-                for (let i = 0; i < pendingItems.length; i += chunkSize) {
-                    chunks.push(pendingItems.slice(i, i + chunkSize));
-                }
-
+                const rowByStt = new Map(pendingItems.map(r => [Number(r.stt), r]));
                 let checkedCount = 0;
                 const totalToCheck = pendingItems.length;
                 setBadge(`Đã tải ${data.total} key — đang check IP (0/${totalToCheck})...`, "run");
 
-                let chunkCursor = 0;
-                const parallelBatches = Math.min(2, chunks.length);
-                await Promise.all(
-                    Array.from({ length: parallelBatches }, async () => {
-                        while (chunkCursor < chunks.length) {
-                            if (seq !== state.keyLoadSeq || state.currentJobId) return;
-                            const batch = chunks[chunkCursor++];
-                            try {
-                                const checkRes = await fetch("/api/check-proxies", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({
-                                        provider,
-                                        items: batch.map(b => ({ stt: b.stt, proxy: b.proxy }))
-                                    })
-                                });
-                                const checkData = await checkRes.json();
-                                if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                const applyCheckedRow = found => {
+                    if (!found) return;
+                    const row = rowByStt.get(Number(found.stt));
+                    if (!row || !row.previewChecking) return;
+                    row.previewChecking = false;
+                    row.publicIP = found.publicIP || "-";
+                    row.checkIP = found.checkIP || "-";
+                    row.ip2Location = found.ip2Location || "-";
+                    row.ipApi = found.ipApi || "-";
+                    row.ipInfo = found.ipInfo || "-";
+                    row.organization = found.organization || "-";
+                    row.duplicateCheck = found.duplicateCheck || null;
+                    checkedCount++;
+                };
 
-                                if (checkRes.ok && Array.isArray(checkData.results)) {
-                                    const byStt = new Map(checkData.results.map(item => [Number(item.stt), item]));
-                                    for (const row of batch) {
-                                        row.previewChecking = false;
-                                        const found = byStt.get(Number(row.stt));
-                                        if (found) {
-                                            row.publicIP = found.publicIP || "-";
-                                            row.checkIP = found.checkIP || "-";
-                                            row.ip2Location = found.ip2Location || "-";
-                                            row.ipApi = found.ipApi || "-";
-                                            row.ipInfo = found.ipInfo || "-";
-                                            row.organization = found.organization || "-";
-                                            row.duplicateCheck = found.duplicateCheck || null;
+                let streamedOk = false;
+                try {
+                    const streamRes = await fetch("/api/check-proxies/stream", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            provider,
+                            items: pendingItems.map(b => ({ stt: b.stt, proxy: b.proxy }))
+                        })
+                    });
+
+                    if (streamRes.ok && streamRes.body && typeof streamRes.body.getReader === "function") {
+                        streamedOk = true;
+                        const reader = streamRes.body.getReader();
+                        const decoder = new TextDecoder();
+                        let buffer = "";
+
+                        while (true) {
+                            const { value, done } = await reader.read();
+                            if (seq !== state.keyLoadSeq || state.currentJobId) {
+                                reader.cancel().catch(() => {});
+                                return;
+                            }
+                            if (value) {
+                                buffer += decoder.decode(value, { stream: true });
+                                let nlIdx;
+                                let changed = false;
+                                while ((nlIdx = buffer.indexOf("\n")) !== -1) {
+                                    const line = buffer.slice(0, nlIdx).trim();
+                                    buffer = buffer.slice(nlIdx + 1);
+                                    if (!line) continue;
+                                    try {
+                                        applyCheckedRow(JSON.parse(line));
+                                        changed = true;
+                                    } catch {
+                                        // ignore malformed line
+                                    }
+                                }
+                                if (changed) {
+                                    renderResultsTable();
+                                    setBadge(`Đang check IP (${checkedCount}/${totalToCheck}) — ${provider}`, "run");
+                                }
+                            }
+                            if (done) break;
+                        }
+
+                        if (buffer.trim()) {
+                            try {
+                                applyCheckedRow(JSON.parse(buffer.trim()));
+                            } catch {
+                                // ignore
+                            }
+                        }
+                    }
+                } catch {
+                    // Fallback xuống /api/check-proxies bên dưới
+                }
+
+                if (!streamedOk) {
+                    const chunkSize = 5;
+                    const chunks = [];
+                    for (let i = 0; i < pendingItems.length; i += chunkSize) {
+                        chunks.push(pendingItems.slice(i, i + chunkSize));
+                    }
+                    let chunkCursor = 0;
+                    const parallelBatches = Math.min(2, chunks.length);
+                    await Promise.all(
+                        Array.from({ length: parallelBatches }, async () => {
+                            while (chunkCursor < chunks.length) {
+                                if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                                const batch = chunks[chunkCursor++];
+                                try {
+                                    const checkRes = await fetch("/api/check-proxies", {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                            provider,
+                                            items: batch.map(b => ({ stt: b.stt, proxy: b.proxy }))
+                                        })
+                                    });
+                                    const checkData = await checkRes.json();
+                                    if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                                    if (checkRes.ok && Array.isArray(checkData.results)) {
+                                        for (const found of checkData.results) {
+                                            applyCheckedRow(found);
                                         }
                                     }
-                                } else {
-                                    for (const row of batch) row.previewChecking = false;
+                                } catch {
+                                    // handled below
                                 }
-                            } catch {
                                 for (const row of batch) row.previewChecking = false;
+                                if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                                renderResultsTable();
+                                setBadge(`Đang check IP (${checkedCount}/${totalToCheck}) — ${provider}`, "run");
                             }
+                        })
+                    );
+                }
 
-                            checkedCount += batch.length;
-                            if (seq !== state.keyLoadSeq || state.currentJobId) return;
-                            renderResultsTable();
-                            setBadge(`Đang check IP (${checkedCount}/${totalToCheck}) — ${provider}`, "run");
-                        }
-                    })
-                );
-
+                for (const row of pendingItems) {
+                    row.previewChecking = false;
+                }
                 if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                renderResultsTable();
                 hydrateMissingDuplicateChecks({ savedInCurrentRun: false });
                 setBadge(`Đã tải ${data.total} key (${provider})`, "ok");
             } catch (e) {
@@ -1828,14 +1895,33 @@
         }
 
         function renderLogs(logs) {
-            els.logCount.textContent = String(logs.length);
-            if (!logs.length) {
+            state.currentLogs = Array.isArray(logs) ? [...logs] : [];
+            els.logCount.textContent = String(state.currentLogs.length);
+            if (!state.currentLogs.length) {
                 els.logBox.innerHTML = `<div class="log-line">Chưa có log.</div>`;
                 return;
             }
-            els.logBox.innerHTML = logs
+            els.logBox.innerHTML = state.currentLogs
                 .map(l => `<div class="log-line ${l.level === "error" ? "error" : ""}"><span class="log-time">[${escapeHtml(l.time)}]</span>${escapeHtml(l.text)}</div>`)
                 .join("");
+            els.logBox.scrollTop = els.logBox.scrollHeight;
+        }
+
+        function appendLogEntry(entry) {
+            if (!entry) return;
+            if (!state.currentLogs.length) {
+                els.logBox.innerHTML = "";
+            }
+            state.currentLogs.push(entry);
+            if (state.currentLogs.length > 500) {
+                state.currentLogs.shift();
+                if (els.logBox.firstChild) els.logBox.removeChild(els.logBox.firstChild);
+            }
+            const div = document.createElement("div");
+            div.className = `log-line ${entry.level === "error" ? "error" : ""}`;
+            div.innerHTML = `<span class="log-time">[${escapeHtml(entry.time)}]</span>${escapeHtml(entry.text)}`;
+            els.logBox.appendChild(div);
+            els.logCount.textContent = String(state.currentLogs.length);
             els.logBox.scrollTop = els.logBox.scrollHeight;
         }
 
@@ -2124,79 +2210,181 @@
             }
         }
 
+        function stopJobWatch() {
+            if (state.jobEventSource) {
+                try {
+                    state.jobEventSource.close();
+                } catch {
+                    // ignore
+                }
+                state.jobEventSource = null;
+            }
+            if (state.pollTimer) {
+                clearTimeout(state.pollTimer);
+                state.pollTimer = null;
+            }
+            if (state.runClockTimer) {
+                clearInterval(state.runClockTimer);
+                state.runClockTimer = null;
+            }
+        }
+
+        function startRunClock(provider, startedAt) {
+            if (state.runClockTimer) {
+                clearInterval(state.runClockTimer);
+            }
+            const baseStart = Number(startedAt) || Date.now();
+            const update = () => {
+                const sec = Math.max(0, Math.floor((Date.now() - baseStart) / 1000));
+                setBadge(`Đang chạy (${provider}) — ${sec}s`, "run");
+            };
+            update();
+            state.runClockTimer = setInterval(update, 1000);
+        }
+
+        function handleJobFinished(job) {
+            stopJobWatch();
+            els.runBtn.disabled = false;
+            state.currentJobId = null;
+
+            if (Array.isArray(job.logs)) {
+                renderLogs(job.logs);
+            }
+
+            const sec = ((job.durationMs || 0) / 1000).toFixed(1);
+            if (job.status === "completed") {
+                setBadge(`Hoàn thành (${job.provider}) — ${sec}s`, "ok");
+                const prevByStt = new Map((state.lastResults || []).map(item => [Number(item.stt), item]));
+                state.lastIsPreview = false;
+                state.lastResults = (job.results || []).map(row => {
+                    const prev = prevByStt.get(Number(row.stt));
+                    if (row.publicIP === "SKIPPED") {
+                        if (prev) {
+                            return {
+                                ...prev,
+                                stt: row.stt,
+                                proxy: (row.proxy && row.proxy !== "ERROR") ? row.proxy : (prev.proxy || "-"),
+                                isSkipped: true
+                            };
+                        }
+                        return {
+                            ...row,
+                            proxy: (row.proxy && row.proxy !== "ERROR") ? row.proxy : "-",
+                            publicIP: "-",
+                            checkIP: "-",
+                            ip2Location: "-",
+                            ipApi: "-",
+                            ipInfo: "-",
+                            organization: "-",
+                            duplicateCheck: null,
+                            isSkipped: true
+                        };
+                    }
+                    clearCopiedKeysForStt(row.stt);
+                    return {
+                        ...row,
+                        isSkipped: false,
+                        keyTooltip: prev ? prev.keyTooltip : undefined
+                    };
+                });
+                state.lastDistrictEnabled = Boolean(job.districtEnabled);
+                renderResultsTable();
+                hydrateMissingDuplicateChecks({ savedInCurrentRun: job.saveToFile !== false });
+                loadHistory();
+                loadFileView(1);
+            } else {
+                setBadge(`Lỗi: ${job.error || "Không xác định"}`, "err");
+                showToast("Lỗi: " + (job.error || "Không xác định"));
+            }
+        }
+
         async function pollJob(jobId) {
+            if (state.currentJobId !== jobId) return;
             try {
-                const res = await fetch(`/api/jobs/${jobId}`);
+                const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
                 const job = await res.json();
+                if (!res.ok) {
+                    stopJobWatch();
+                    els.runBtn.disabled = false;
+                    state.currentJobId = null;
+                    setBadge(`Lỗi: ${job.error || "Không tìm thấy tiến trình"}`, "err");
+                    return;
+                }
 
                 renderLogs(job.logs || []);
 
                 if (job.status === "running") {
                     const sec = Math.floor((job.durationMs || 0) / 1000);
                     setBadge(`Đang chạy (${job.provider}) — ${sec}s`, "run");
-                    state.pollTimer = setTimeout(() => pollJob(jobId), 800);
+                    state.pollTimer = setTimeout(() => pollJob(jobId), 2500);
                     return;
                 }
 
+                handleJobFinished(job);
+            } catch {
+                stopJobWatch();
                 els.runBtn.disabled = false;
                 state.currentJobId = null;
-                const sec = ((job.durationMs || 0) / 1000).toFixed(1);
-
-                if (job.status === "completed") {
-                    setBadge(`Hoàn thành (${job.provider}) — ${sec}s`, "ok");
-                    const prevByStt = new Map((state.lastResults || []).map(item => [Number(item.stt), item]));
-                    state.lastIsPreview = false;
-                    state.lastResults = (job.results || []).map(row => {
-                        const prev = prevByStt.get(Number(row.stt));
-                        if (row.publicIP === "SKIPPED") {
-                            if (prev) {
-                                return {
-                                    ...prev,
-                                    stt: row.stt,
-                                    proxy: (row.proxy && row.proxy !== "ERROR") ? row.proxy : (prev.proxy || "-"),
-                                    isSkipped: true
-                                };
-                            }
-                            return {
-                                ...row,
-                                proxy: (row.proxy && row.proxy !== "ERROR") ? row.proxy : "-",
-                                publicIP: "-",
-                                checkIP: "-",
-                                ip2Location: "-",
-                                ipApi: "-",
-                                ipInfo: "-",
-                                organization: "-",
-                                duplicateCheck: null,
-                                isSkipped: true
-                            };
-                        }
-                        clearCopiedKeysForStt(row.stt);
-                        return {
-                            ...row,
-                            isSkipped: false,
-                            keyTooltip: prev ? prev.keyTooltip : undefined
-                        };
-                    });
-                    state.lastDistrictEnabled = Boolean(job.districtEnabled);
-                    renderResultsTable();
-                    hydrateMissingDuplicateChecks({ savedInCurrentRun: job.saveToFile !== false });
-                    loadHistory();
-                    loadFileView(1);
-                } else {
-                    setBadge(`Lỗi: ${job.error}`, "err");
-                    showToast("Lỗi: " + job.error);
-                }
-            } catch {
-                els.runBtn.disabled = false;
                 setBadge("Mất kết nối tới server", "err");
             }
         }
 
-        async function startRun() {
-            if (state.pollTimer) {
-                clearTimeout(state.pollTimer);
-                state.pollTimer = null;
+        function watchJob(jobId) {
+            stopJobWatch();
+            if (typeof EventSource === "undefined") {
+                pollJob(jobId);
+                return;
             }
+
+            const es = new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/stream`);
+            state.jobEventSource = es;
+            let finished = false;
+
+            es.addEventListener("init", e => {
+                if (state.currentJobId !== jobId) return;
+                try {
+                    const data = JSON.parse(e.data);
+                    renderLogs(data.logs || []);
+                    startRunClock(data.provider || els.providerSelect.value, data.startedAt);
+                } catch {
+                    // ignore
+                }
+            });
+
+            es.addEventListener("log", e => {
+                if (state.currentJobId !== jobId) return;
+                try {
+                    appendLogEntry(JSON.parse(e.data));
+                } catch {
+                    // ignore
+                }
+            });
+
+            es.addEventListener("done", e => {
+                finished = true;
+                if (state.currentJobId !== jobId) {
+                    stopJobWatch();
+                    return;
+                }
+                try {
+                    handleJobFinished(JSON.parse(e.data));
+                } catch {
+                    pollJob(jobId);
+                }
+            });
+
+            es.onerror = () => {
+                if (finished || state.currentJobId !== jobId) {
+                    stopJobWatch();
+                    return;
+                }
+                stopJobWatch();
+                pollJob(jobId);
+            };
+        }
+
+        async function startRun() {
+            stopJobWatch();
 
             els.runBtn.disabled = true;
             setBadge("Đang khởi chạy...", "run");
@@ -2219,7 +2407,7 @@
                     throw new Error(data.error || "Không thể khởi chạy");
                 }
                 state.currentJobId = data.jobId;
-                pollJob(data.jobId);
+                watchJob(data.jobId);
             } catch (e) {
                 els.runBtn.disabled = false;
                 setBadge("Lỗi: " + e.message, "err");
@@ -2277,7 +2465,7 @@
             if (cfg.activeJobId) {
                 els.runBtn.disabled = true;
                 state.currentJobId = cfg.activeJobId;
-                pollJob(cfg.activeJobId);
+                watchJob(cfg.activeJobId);
             }
         }
 

@@ -1,4 +1,6 @@
 const net = require("net");
+const http = require("http");
+const https = require("https");
 const axios = require("axios");
 const { SocksProxyAgent } = require("socks-proxy-agent");
 
@@ -85,6 +87,10 @@ async function getPublicIP(proxy, providerOverride = null, options = {}) {
         attempt <= maxAttempts;
         attempt++
     ) {
+        const controller = new AbortController();
+        const agentsToDestroy = [];
+        let timer = null;
+
         try {
 
             if (!proxy || !/^\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}$/.test(proxy)) {
@@ -92,25 +98,43 @@ async function getPublicIP(proxy, providerOverride = null, options = {}) {
             }
 
             const requestConfig = {
-                timeout
+                timeout,
+                signal: controller.signal
             };
 
             if (["fproxy", "ctproxy", "kiotproxy", "nestproxy"].includes(activeProvider)) {
                 const [host, port] = proxy.split(":");
+                const httpAgent = new http.Agent({ keepAlive: false });
+                const httpsAgent = new https.Agent({ keepAlive: false });
+                agentsToDestroy.push(httpAgent, httpsAgent);
                 requestConfig.proxy = {
                     host,
                     port: Number(port)
                 };
+                requestConfig.httpAgent = httpAgent;
+                requestConfig.httpsAgent = httpsAgent;
             } else {
                 const agent =
                     new SocksProxyAgent(
                         `socks5h://${proxy}`
                     );
+                agentsToDestroy.push(agent);
 
                 requestConfig.httpAgent = agent;
                 requestConfig.httpsAgent = agent;
                 requestConfig.proxy = false;
             }
+
+            timer = setTimeout(() => {
+                controller.abort();
+                for (const agent of agentsToDestroy) {
+                    try {
+                        if (typeof agent.destroy === "function") agent.destroy();
+                    } catch {
+                        // ignore
+                    }
+                }
+            }, timeout);
 
             const endpoint =
                 IP_CHECK_ENDPOINTS[(attempt - 1) % IP_CHECK_ENDPOINTS.length];
@@ -134,6 +158,15 @@ async function getPublicIP(proxy, providerOverride = null, options = {}) {
         } catch (error) {
             if (attempt < maxAttempts) {
                 await sleep(retryDelay);
+            }
+        } finally {
+            if (timer) clearTimeout(timer);
+            for (const agent of agentsToDestroy) {
+                try {
+                    if (typeof agent.destroy === "function") agent.destroy();
+                } catch {
+                    // ignore
+                }
             }
         }
     }

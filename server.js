@@ -29,9 +29,40 @@ const FPROXY_REGIONS = [
 ];
 
 const jobs = new Map();
+const jobSubscribers = new Map();
 let activeJobId = null;
 let cachedNestProvinces = null;
 let cachedOutputIndex = null;
+
+function serializeJob(job) {
+    return {
+        ...job,
+        durationMs: (job.finishedAt || Date.now()) - job.startedAt
+    };
+}
+
+function writeSseEvent(res, eventName, payload) {
+    if (res.writableEnded || res.destroyed) return;
+    res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+}
+
+function broadcastJobEvent(jobId, eventName, payload, { closeAfter = false } = {}) {
+    const subs = jobSubscribers.get(jobId);
+    if (!subs || subs.size === 0) return;
+    for (const res of [...subs]) {
+        try {
+            writeSseEvent(res, eventName, payload);
+            if (closeAfter && !res.writableEnded) {
+                res.end();
+            }
+        } catch {
+            subs.delete(res);
+        }
+    }
+    if (closeAfter) {
+        jobSubscribers.delete(jobId);
+    }
+}
 
 function sendJson(res, statusCode, payload) {
     const body = JSON.stringify(payload);
@@ -108,14 +139,16 @@ async function runJobWithCapturedLogs(job, options) {
         const text = sanitizeLogLine(formatArgs(args));
         for (const line of text.split(/\r?\n/)) {
             if (line.trim() !== "") {
-                job.logs.push({
+                const entry = {
                     time: new Date().toLocaleTimeString("vi-VN", { hour12: false }),
                     level,
                     text: line
-                });
+                };
+                job.logs.push(entry);
                 if (job.logs.length > 500) {
                     job.logs.shift();
                 }
+                broadcastJobEvent(job.id, "log", entry);
             }
         }
     };
@@ -149,6 +182,7 @@ async function runJobWithCapturedLogs(job, options) {
         console.error = origError;
         job.finishedAt = Date.now();
         activeJobId = null;
+        broadcastJobEvent(job.id, "done", serializeJob(job), { closeAfter: true });
     }
 }
 
@@ -461,6 +495,54 @@ const server = http.createServer(async (req, res) => {
             return;
         }
 
+        if (req.method === "POST" && pathname === "/api/check-proxies/stream") {
+            const body = await readJsonBody(req);
+            const provider = PROVIDERS.includes(body.provider)
+                ? body.provider
+                : config.rotate.provider;
+            const rawItems = Array.isArray(body.items) ? body.items : [];
+            const validItems = rawItems
+                .filter(item => item && Number.isInteger(Number(item.stt)) && item.proxy)
+                .slice(0, 50);
+
+            res.writeHead(200, {
+                "Content-Type": "application/x-ndjson; charset=utf-8",
+                "Cache-Control": "no-store",
+                "X-Accel-Buffering": "no"
+            });
+
+            const index = await loadIndexedOutputFile();
+            let clientClosed = false;
+            req.on("close", () => {
+                clientClosed = true;
+            });
+
+            await Promise.all(
+                validItems.map(async item => {
+                    const checked = await checkProxy(
+                        String(item.proxy),
+                        Number(item.stt) - 1,
+                        validItems.length,
+                        provider,
+                        PREVIEW_CHECK_OPTIONS
+                    );
+                    if (clientClosed || res.writableEnded || res.destroyed) return;
+                    const row = {
+                        ...checked,
+                        duplicateCheck: buildDuplicateCheckFromIndex(index, checked.publicIP, {
+                            savedInCurrentRun: false
+                        })
+                    };
+                    res.write(JSON.stringify(row) + "\n");
+                })
+            );
+
+            if (!res.writableEnded) {
+                res.end();
+            }
+            return;
+        }
+
         if (req.method === "POST" && pathname === "/api/check-proxies") {
             const body = await readJsonBody(req);
             const provider = PROVIDERS.includes(body.provider)
@@ -654,6 +736,64 @@ const server = http.createServer(async (req, res) => {
             return;
         }
 
+        if (req.method === "GET" && /^\/api\/jobs\/[^/]+\/stream$/.test(pathname)) {
+            const jobId = pathname.split("/")[3];
+            const job = jobs.get(jobId);
+            if (!job) {
+                sendJson(res, 404, { error: "Không tìm thấy job" });
+                return;
+            }
+
+            res.writeHead(200, {
+                "Content-Type": "text/event-stream; charset=utf-8",
+                "Cache-Control": "no-cache, no-transform",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no"
+            });
+
+            if (job.status !== "running") {
+                writeSseEvent(res, "done", serializeJob(job));
+                res.end();
+                return;
+            }
+
+            writeSseEvent(res, "init", {
+                id: job.id,
+                status: job.status,
+                provider: job.provider,
+                startedAt: job.startedAt,
+                durationMs: Date.now() - job.startedAt,
+                logs: job.logs
+            });
+
+            let subs = jobSubscribers.get(jobId);
+            if (!subs) {
+                subs = new Set();
+                jobSubscribers.set(jobId, subs);
+            }
+            subs.add(res);
+
+            const heartbeat = setInterval(() => {
+                if (res.writableEnded || res.destroyed) {
+                    clearInterval(heartbeat);
+                    return;
+                }
+                res.write(": ping\n\n");
+            }, 15000);
+
+            const cleanup = () => {
+                clearInterval(heartbeat);
+                const set = jobSubscribers.get(jobId);
+                if (set) {
+                    set.delete(res);
+                    if (set.size === 0) jobSubscribers.delete(jobId);
+                }
+            };
+            req.on("close", cleanup);
+            res.on("close", cleanup);
+            return;
+        }
+
         if (req.method === "GET" && pathname.startsWith("/api/jobs/")) {
             const jobId = pathname.slice("/api/jobs/".length);
             const job = jobs.get(jobId);
@@ -662,11 +802,7 @@ const server = http.createServer(async (req, res) => {
                 return;
             }
 
-            const durationMs = (job.finishedAt || Date.now()) - job.startedAt;
-            sendJson(res, 200, {
-                ...job,
-                durationMs
-            });
+            sendJson(res, 200, serializeJob(job));
             return;
         }
 
