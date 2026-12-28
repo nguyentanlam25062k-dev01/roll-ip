@@ -299,7 +299,14 @@ async function runJobWithCapturedLogs(job, options) {
 
     try {
         const output = await runPipeline(options);
-        job.results = output.results || [];
+        const indexAfterRun = await loadIndexedOutputFile();
+        const savedInCurrentRun = options.saveToFile !== false;
+        job.results = (output.results || []).map(row => ({
+            ...row,
+            duplicateCheck: buildDuplicateCheckFromIndex(indexAfterRun, row.publicIP, {
+                savedInCurrentRun
+            })
+        }));
         job.status = "completed";
     } catch (error) {
         job.error = error.message || "Lỗi không xác định";
@@ -368,6 +375,45 @@ function normalizeSearchText(text) {
         .toLowerCase();
 }
 
+function getIpCheckPrefixes(ip) {
+    const text = String(ip ?? "").trim();
+    const match = text.match(IPV4_REGEX);
+    if (!match) return [];
+    const [, a, b, c] = match;
+    const base = `${a}.${b}.`;
+    const prefixes = [];
+    for (let len = c.length; len >= 1; len--) {
+        prefixes.push(`${base}${c.slice(0, len)}`);
+    }
+    prefixes.push(base);
+    return prefixes;
+}
+
+function buildDuplicateCheckFromIndex(index, ip, { savedInCurrentRun = false } = {}) {
+    const text = String(ip ?? "").trim();
+    const prefixes = getIpCheckPrefixes(text);
+    if (!prefixes.length) return null;
+
+    const exact = index?.exactIpStats?.get(text) || null;
+    const checks = prefixes.map(prefix => {
+        const stat = index?.prefixStats?.get(prefix) || null;
+        return {
+            prefix,
+            count: stat ? stat.count : 0,
+            lastRunTitle: stat ? stat.lastRunTitle : "",
+            lastIp: stat ? stat.lastIp : ""
+        };
+    });
+
+    return {
+        ip: text,
+        exactCount: exact ? exact.count : 0,
+        exactLastRunTitle: exact ? exact.lastRunTitle : "",
+        savedInCurrentRun,
+        checks
+    };
+}
+
 async function loadIndexedOutputFile() {
     let stat;
     try {
@@ -376,7 +422,9 @@ async function loadIndexedOutputFile() {
         return {
             fileSizeBytes: 0,
             totalLines: 0,
-            entries: []
+            entries: [],
+            prefixStats: new Map(),
+            exactIpStats: new Map()
         };
     }
 
@@ -391,6 +439,8 @@ async function loadIndexedOutputFile() {
     const raw = await fs.promises.readFile(OUTPUT_FILE, "utf8");
     const lines = raw.split(/\r?\n/);
     const entries = [];
+    const prefixStats = new Map();
+    const exactIpStats = new Map();
     let currentRunTitle = "";
 
     for (let i = 0; i < lines.length; i++) {
@@ -407,6 +457,42 @@ async function loadIndexedOutputFile() {
             text,
             searchLower: normalizeSearchText(`${currentRunTitle} ${text}`)
         });
+
+        if (/^\d+\s{2,}/.test(text)) {
+            const parts = text.trim().split(/\s{2,}/);
+            const publicIP = parts[2];
+            if (publicIP && IPV4_REGEX.test(publicIP)) {
+                const exactPrev = exactIpStats.get(publicIP);
+                if (exactPrev) {
+                    exactPrev.count += 1;
+                    exactPrev.lastRunTitle = currentRunTitle;
+                    exactPrev.lastLineNumber = i + 1;
+                } else {
+                    exactIpStats.set(publicIP, {
+                        count: 1,
+                        lastRunTitle: currentRunTitle,
+                        lastLineNumber: i + 1
+                    });
+                }
+
+                for (const prefix of getIpCheckPrefixes(publicIP)) {
+                    const prev = prefixStats.get(prefix);
+                    if (prev) {
+                        prev.count += 1;
+                        prev.lastRunTitle = currentRunTitle;
+                        prev.lastIp = publicIP;
+                        prev.lastLineNumber = i + 1;
+                    } else {
+                        prefixStats.set(prefix, {
+                            count: 1,
+                            lastRunTitle: currentRunTitle,
+                            lastIp: publicIP,
+                            lastLineNumber: i + 1
+                        });
+                    }
+                }
+            }
+        }
     }
 
     cachedOutputIndex = {
@@ -414,7 +500,9 @@ async function loadIndexedOutputFile() {
         size: stat.size,
         fileSizeBytes: stat.size,
         totalLines: lines.length,
-        entries
+        entries,
+        prefixStats,
+        exactIpStats
     };
 
     return cachedOutputIndex;
@@ -529,7 +617,16 @@ const server = http.createServer(async (req, res) => {
             const provider = pathname.split("/")[3];
             const forceRefresh = reqUrl.searchParams.get("refresh") === "1";
             const skipCheck = reqUrl.searchParams.get("skipCheck") === "1";
-            const keyData = await getProviderKeys(provider, { forceRefresh, skipCheck });
+            const [keyData, index] = await Promise.all([
+                getProviderKeys(provider, { forceRefresh, skipCheck }),
+                loadIndexedOutputFile()
+            ]);
+            keyData.items = (keyData.items || []).map(item => ({
+                ...item,
+                duplicateCheck: buildDuplicateCheckFromIndex(index, item.publicIP, {
+                    savedInCurrentRun: false
+                })
+            }));
             sendJson(res, 200, keyData);
             return;
         }
@@ -550,6 +647,7 @@ const server = http.createServer(async (req, res) => {
                 "X-Accel-Buffering": "no"
             });
 
+            const index = await loadIndexedOutputFile();
             let clientClosed = false;
             req.on("close", () => {
                 clientClosed = true;
@@ -565,7 +663,13 @@ const server = http.createServer(async (req, res) => {
                         PREVIEW_CHECK_OPTIONS
                     );
                     if (clientClosed || res.writableEnded || res.destroyed) return;
-                    res.write(JSON.stringify(checked) + "\n");
+                    const row = {
+                        ...checked,
+                        duplicateCheck: buildDuplicateCheckFromIndex(index, checked.publicIP, {
+                            savedInCurrentRun: false
+                        })
+                    };
+                    res.write(JSON.stringify(row) + "\n");
                 })
             );
 
@@ -585,17 +689,27 @@ const server = http.createServer(async (req, res) => {
                 .filter(item => item && Number.isInteger(Number(item.stt)) && item.proxy)
                 .slice(0, 50);
 
-            const results = await Promise.all(
-                validItems.map(item =>
-                    checkProxy(
-                        String(item.proxy),
-                        Number(item.stt) - 1,
-                        validItems.length,
-                        provider,
-                        PREVIEW_CHECK_OPTIONS
+            const [checkedList, index] = await Promise.all([
+                Promise.all(
+                    validItems.map(item =>
+                        checkProxy(
+                            String(item.proxy),
+                            Number(item.stt) - 1,
+                            validItems.length,
+                            provider,
+                            PREVIEW_CHECK_OPTIONS
+                        )
                     )
-                )
-            );
+                ),
+                loadIndexedOutputFile()
+            ]);
+
+            const results = checkedList.map(row => ({
+                ...row,
+                duplicateCheck: buildDuplicateCheckFromIndex(index, row.publicIP, {
+                    savedInCurrentRun: false
+                })
+            }));
 
             sendJson(res, 200, { results });
             return;
