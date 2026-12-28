@@ -1,9 +1,8 @@
 $startTime = Get-Date
 $endTime = $startTime.AddHours(5)
 
-# Chu kỳ 3 phút
+# Chu kỳ (giây)
 $intervalSeconds = 120
-# $intervalSeconds = 180
 
 # Lần chạy đầu tiên
 $nextRun = $startTime
@@ -13,7 +12,7 @@ Write-Host "========================================"
 Write-Host "BAT DAU SCHEDULER"
 Write-Host "Bat dau : $($startTime.ToString('dd/MM/yyyy HH:mm:ss'))"
 Write-Host "Ket thuc: $($endTime.ToString('dd/MM/yyyy HH:mm:ss'))"
-Write-Host "Chu ky  : 3 phut"
+Write-Host "Chu ky  : $intervalSeconds giay"
 Write-Host "========================================"
 
 while ($nextRun -lt $endTime) {
@@ -57,6 +56,6 @@ while ($nextRun -lt $endTime) {
 
 Write-Host ""
 Write-Host "========================================"
-Write-Host "DA CHAY DU 1 TIENG"
+Write-Host "HOAN THANH SCHEDULER"
 Write-Host "Ket thuc: $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')"
 Write-Host "========================================"

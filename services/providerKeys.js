@@ -262,7 +262,6 @@ async function getProviderKeys(provider, options = {}) {
                 checkIP: "-",
                 ip2Location: "-",
                 ipApi: "-",
-                ipInfo: "-",
                 organization: "-"
             }))
         };
@@ -288,7 +287,6 @@ async function getProviderKeys(provider, options = {}) {
                 checkIP: "-",
                 ip2Location: "-",
                 ipApi: "-",
-                ipInfo: "-",
                 organization: "-"
             };
         }
@@ -298,7 +296,6 @@ async function getProviderKeys(provider, options = {}) {
             checkIP: checked.checkIP,
             ip2Location: checked.ip2Location,
             ipApi: checked.ipApi,
-            ipInfo: checked.ipInfo,
             organization: checked.organization
         };
     });

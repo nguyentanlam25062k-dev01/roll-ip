@@ -164,5 +164,13 @@ module.exports = {
 
     district: {
         enabled: false
+    },
+
+    autoRoll: {
+        // Chu kỳ giữa các lần tự động roll (giây)
+        intervalSeconds: 120,
+
+        // Thời lượng tự động roll tính bằng giờ (0 = chạy liên tục đến khi bấm Dừng / Ctrl+C)
+        durationHours: 0
     }
 };

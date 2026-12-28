@@ -1,10 +1,10 @@
 const https = require("https");
-const axios = require("axios");
 const cheerio = require("cheerio");
 
 const config = require("../config/config");
 const sleep = require("../utils/sleep");
 const { createLimiter } = require("../utils/concurrency");
+const { getWithHardTimeout } = require("../utils/httpRequest");
 
 const httpsAgent = new https.Agent({
     keepAlive: true,
@@ -13,11 +13,10 @@ const httpsAgent = new https.Agent({
 const limitCheckIP = createLimiter(5);
 
 async function requestCheckIP(ip, timeout) {
-
-    const response = await limitCheckIP(() => axios.get(
+    const effectiveTimeout = timeout ?? config.location.timeout;
+    const response = await limitCheckIP(() => getWithHardTimeout(
         `https://checkip.com.vn/locator?host=${encodeURIComponent(ip)}`,
         {
-            timeout: timeout ?? config.location.timeout,
             httpsAgent,
 
             headers: {
@@ -26,7 +25,8 @@ async function requestCheckIP(ip, timeout) {
                     "AppleWebKit/537.36 (KHTML, like Gecko) " +
                     "Chrome/153.0.0.0 Safari/537.36"
             }
-        }
+        },
+        effectiveTimeout
     ));
 
     const $ = cheerio.load(response.data);

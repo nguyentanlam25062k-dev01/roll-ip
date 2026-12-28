@@ -33,6 +33,141 @@ let activeJobId = null;
 let cachedNestProvinces = null;
 let cachedOutputIndex = null;
 
+const autoRollState = {
+    enabled: false,
+    provider: null,
+    targets: null,
+    routing: null,
+    districtEnabled: false,
+    intervalSeconds: config.autoRoll?.intervalSeconds ?? 120,
+    durationHours: config.autoRoll?.durationHours ?? 0,
+    runsCompleted: 0,
+    startedAt: null,
+    endAt: null,
+    nextRunAt: null,
+    lastJobId: null,
+    lastRunAt: null,
+    lastError: null,
+    timer: null
+};
+
+function getAutoRollSnapshot() {
+    return {
+        enabled: autoRollState.enabled,
+        provider: autoRollState.provider,
+        targets: autoRollState.targets,
+        districtEnabled: autoRollState.districtEnabled,
+        intervalSeconds: autoRollState.intervalSeconds,
+        durationHours: autoRollState.durationHours,
+        runsCompleted: autoRollState.runsCompleted,
+        startedAt: autoRollState.startedAt,
+        endAt: autoRollState.endAt,
+        nextRunAt: autoRollState.nextRunAt,
+        lastJobId: autoRollState.lastJobId,
+        lastRunAt: autoRollState.lastRunAt,
+        lastError: autoRollState.lastError,
+        serverTime: Date.now()
+    };
+}
+
+function stopAutoRoll() {
+    if (autoRollState.timer) {
+        clearTimeout(autoRollState.timer);
+        autoRollState.timer = null;
+    }
+    autoRollState.enabled = false;
+    autoRollState.nextRunAt = null;
+    autoRollState.endAt = null;
+}
+
+function createAndStartJob({ provider, targets, districtEnabled, saveToFile, routing }) {
+    const jobId = crypto.randomUUID();
+    const job = {
+        id: jobId,
+        status: "running",
+        provider,
+        targets,
+        districtEnabled,
+        saveToFile,
+        startedAt: Date.now(),
+        finishedAt: null,
+        logs: [],
+        results: null,
+        error: null
+    };
+
+    jobs.set(jobId, job);
+    activeJobId = jobId;
+
+    if (jobs.size > 20) {
+        const oldestKey = jobs.keys().next().value;
+        if (oldestKey !== activeJobId) {
+            jobs.delete(oldestKey);
+        }
+    }
+
+    const promise = runJobWithCapturedLogs(job, {
+        provider,
+        targets,
+        districtEnabled,
+        saveToFile,
+        routing
+    });
+
+    return { job, promise };
+}
+
+function scheduleNextAutoRollTick(delayMs) {
+    if (!autoRollState.enabled) return;
+    if (autoRollState.timer) {
+        clearTimeout(autoRollState.timer);
+    }
+    const safeDelay = Math.max(1000, delayMs);
+    autoRollState.nextRunAt = Date.now() + safeDelay;
+    autoRollState.timer = setTimeout(executeAutoRollTick, safeDelay);
+}
+
+async function executeAutoRollTick() {
+    autoRollState.timer = null;
+    if (!autoRollState.enabled) return;
+
+    if (autoRollState.endAt && Date.now() >= autoRollState.endAt) {
+        stopAutoRoll();
+        return;
+    }
+
+    if (activeJobId) {
+        scheduleNextAutoRollTick(3000);
+        return;
+    }
+
+    autoRollState.nextRunAt = null;
+    const { job, promise } = createAndStartJob({
+        provider: autoRollState.provider,
+        targets: autoRollState.targets,
+        districtEnabled: autoRollState.districtEnabled,
+        saveToFile: true,
+        routing: autoRollState.routing
+    });
+
+    autoRollState.lastJobId = job.id;
+    await promise;
+
+    if (!autoRollState.enabled) return;
+
+    autoRollState.runsCompleted += 1;
+    autoRollState.lastRunAt = Date.now();
+    autoRollState.lastError = job.status === "failed" ? (job.error || "Lỗi không xác định") : null;
+
+    const nextDelayMs = autoRollState.intervalSeconds * 1000;
+    if (autoRollState.endAt && Date.now() + nextDelayMs >= autoRollState.endAt) {
+        stopAutoRoll();
+        return;
+    }
+
+    scheduleNextAutoRollTick(nextDelayMs);
+}
+
 function sendJson(res, statusCode, payload) {
     const body = JSON.stringify(payload);
     res.writeHead(statusCode, {
@@ -131,14 +266,7 @@ async function runJobWithCapturedLogs(job, options) {
 
     try {
         const output = await runPipeline(options);
-        const indexAfterRun = await loadIndexedOutputFile();
-        const savedInCurrentRun = options.saveToFile !== false;
-        job.results = (output.results || []).map(row => ({
-            ...row,
-            duplicateCheck: buildDuplicateCheckFromIndex(indexAfterRun, row.publicIP, {
-                savedInCurrentRun
-            })
-        }));
+        job.results = output.results || [];
         job.status = "completed";
     } catch (error) {
         job.error = error.message || "Lỗi không xác định";
@@ -206,45 +334,6 @@ function normalizeSearchText(text) {
         .toLowerCase();
 }
 
-function getIpCheckPrefixes(ip) {
-    const text = String(ip ?? "").trim();
-    const match = text.match(IPV4_REGEX);
-    if (!match) return [];
-    const [, a, b, c] = match;
-    const base = `${a}.${b}.`;
-    const prefixes = [];
-    for (let len = c.length; len >= 1; len--) {
-        prefixes.push(`${base}${c.slice(0, len)}`);
-    }
-    prefixes.push(base);
-    return prefixes;
-}
-
-function buildDuplicateCheckFromIndex(index, ip, { savedInCurrentRun = false } = {}) {
-    const text = String(ip ?? "").trim();
-    const prefixes = getIpCheckPrefixes(text);
-    if (!prefixes.length) return null;
-
-    const exact = index?.exactIpStats?.get(text) || null;
-    const checks = prefixes.map(prefix => {
-        const stat = index?.prefixStats?.get(prefix) || null;
-        return {
-            prefix,
-            count: stat ? stat.count : 0,
-            lastRunTitle: stat ? stat.lastRunTitle : "",
-            lastIp: stat ? stat.lastIp : ""
-        };
-    });
-
-    return {
-        ip: text,
-        exactCount: exact ? exact.count : 0,
-        exactLastRunTitle: exact ? exact.lastRunTitle : "",
-        savedInCurrentRun,
-        checks
-    };
-}
-
 async function loadIndexedOutputFile() {
     let stat;
     try {
@@ -253,9 +342,7 @@ async function loadIndexedOutputFile() {
         return {
             fileSizeBytes: 0,
             totalLines: 0,
-            entries: [],
-            prefixStats: new Map(),
-            exactIpStats: new Map()
+            entries: []
         };
     }
 
@@ -270,8 +357,6 @@ async function loadIndexedOutputFile() {
     const raw = await fs.promises.readFile(OUTPUT_FILE, "utf8");
     const lines = raw.split(/\r?\n/);
     const entries = [];
-    const prefixStats = new Map();
-    const exactIpStats = new Map();
     let currentRunTitle = "";
 
     for (let i = 0; i < lines.length; i++) {
@@ -288,42 +373,6 @@ async function loadIndexedOutputFile() {
             text,
             searchLower: normalizeSearchText(`${currentRunTitle} ${text}`)
         });
-
-        if (/^\d+\s{2,}/.test(text)) {
-            const parts = text.trim().split(/\s{2,}/);
-            const publicIP = parts[2];
-            if (publicIP && IPV4_REGEX.test(publicIP)) {
-                const exactPrev = exactIpStats.get(publicIP);
-                if (exactPrev) {
-                    exactPrev.count += 1;
-                    exactPrev.lastRunTitle = currentRunTitle;
-                    exactPrev.lastLineNumber = i + 1;
-                } else {
-                    exactIpStats.set(publicIP, {
-                        count: 1,
-                        lastRunTitle: currentRunTitle,
-                        lastLineNumber: i + 1
-                    });
-                }
-
-                for (const prefix of getIpCheckPrefixes(publicIP)) {
-                    const prev = prefixStats.get(prefix);
-                    if (prev) {
-                        prev.count += 1;
-                        prev.lastRunTitle = currentRunTitle;
-                        prev.lastIp = publicIP;
-                        prev.lastLineNumber = i + 1;
-                    } else {
-                        prefixStats.set(prefix, {
-                            count: 1,
-                            lastRunTitle: currentRunTitle,
-                            lastIp: publicIP,
-                            lastLineNumber: i + 1
-                        });
-                    }
-                }
-            }
-        }
     }
 
     cachedOutputIndex = {
@@ -331,9 +380,7 @@ async function loadIndexedOutputFile() {
         size: stat.size,
         fileSizeBytes: stat.size,
         totalLines: lines.length,
-        entries,
-        prefixStats,
-        exactIpStats
+        entries
     };
 
     return cachedOutputIndex;
@@ -413,6 +460,7 @@ const server = http.createServer(async (req, res) => {
                 districtEnabled: config.district.enabled,
                 providers: PROVIDERS,
                 activeJobId,
+                autoRoll: getAutoRollSnapshot(),
                 defaults: {
                     fasthideproxy: {
                         totalTokens: Array.isArray(config.fasthide?.tokens) ? config.fasthide.tokens.length : 0
@@ -447,16 +495,7 @@ const server = http.createServer(async (req, res) => {
             const provider = pathname.split("/")[3];
             const forceRefresh = reqUrl.searchParams.get("refresh") === "1";
             const skipCheck = reqUrl.searchParams.get("skipCheck") === "1";
-            const [keyData, index] = await Promise.all([
-                getProviderKeys(provider, { forceRefresh, skipCheck }),
-                loadIndexedOutputFile()
-            ]);
-            keyData.items = (keyData.items || []).map(item => ({
-                ...item,
-                duplicateCheck: buildDuplicateCheckFromIndex(index, item.publicIP, {
-                    savedInCurrentRun: false
-                })
-            }));
+            const keyData = await getProviderKeys(provider, { forceRefresh, skipCheck });
             sendJson(res, 200, keyData);
             return;
         }
@@ -471,27 +510,17 @@ const server = http.createServer(async (req, res) => {
                 .filter(item => item && Number.isInteger(Number(item.stt)) && item.proxy)
                 .slice(0, 50);
 
-            const [checkedList, index] = await Promise.all([
-                Promise.all(
-                    validItems.map(item =>
-                        checkProxy(
-                            String(item.proxy),
-                            Number(item.stt) - 1,
-                            validItems.length,
-                            provider,
-                            PREVIEW_CHECK_OPTIONS
-                        )
+            const results = await Promise.all(
+                validItems.map(item =>
+                    checkProxy(
+                        String(item.proxy),
+                        Number(item.stt) - 1,
+                        validItems.length,
+                        provider,
+                        PREVIEW_CHECK_OPTIONS
                     )
-                ),
-                loadIndexedOutputFile()
-            ]);
-
-            const results = checkedList.map(row => ({
-                ...row,
-                duplicateCheck: buildDuplicateCheckFromIndex(index, row.publicIP, {
-                    savedInCurrentRun: false
-                })
-            }));
+                )
+            );
 
             sendJson(res, 200, { results });
             return;
@@ -528,6 +557,58 @@ const server = http.createServer(async (req, res) => {
             return;
         }
 
+        if (req.method === "GET" && pathname === "/api/auto-roll") {
+            sendJson(res, 200, getAutoRollSnapshot());
+            return;
+        }
+
+        if (req.method === "POST" && pathname === "/api/auto-roll/start") {
+            const body = await readJsonBody(req);
+            const provider = PROVIDERS.includes(body.provider)
+                ? body.provider
+                : config.rotate.provider;
+            const targets = parseTargets(body.targets);
+            const districtEnabled = Boolean(body.districtEnabled);
+            const routing = body.routing && typeof body.routing === "object" ? body.routing : null;
+            const rawInterval = Number(body.intervalSeconds);
+            const intervalSeconds = Number.isFinite(rawInterval)
+                ? Math.max(15, Math.min(86400, Math.floor(rawInterval)))
+                : (config.autoRoll?.intervalSeconds ?? 120);
+            const rawDurationHours = Number(body.durationHours);
+            const durationHours = Number.isFinite(rawDurationHours) && rawDurationHours >= 0
+                ? Math.min(720, rawDurationHours)
+                : (config.autoRoll?.durationHours ?? 0);
+
+            stopAutoRoll();
+            const now = Date.now();
+            autoRollState.enabled = true;
+            autoRollState.provider = provider;
+            autoRollState.targets = targets;
+            autoRollState.routing = routing;
+            autoRollState.districtEnabled = districtEnabled;
+            autoRollState.intervalSeconds = intervalSeconds;
+            autoRollState.durationHours = durationHours;
+            autoRollState.runsCompleted = 0;
+            autoRollState.startedAt = now;
+            autoRollState.endAt = durationHours > 0 ? now + durationHours * 3600 * 1000 : null;
+            autoRollState.lastError = null;
+
+            if (body.runImmediately !== false) {
+                executeAutoRollTick();
+            } else {
+                scheduleNextAutoRollTick(intervalSeconds * 1000);
+            }
+
+            sendJson(res, 200, getAutoRollSnapshot());
+            return;
+        }
+
+        if (req.method === "POST" && pathname === "/api/auto-roll/stop") {
+            stopAutoRoll();
+            sendJson(res, 200, getAutoRollSnapshot());
+            return;
+        }
+
         if (req.method === "POST" && pathname === "/api/run") {
             if (activeJobId) {
                 sendJson(res, 409, {
@@ -546,32 +627,7 @@ const server = http.createServer(async (req, res) => {
             const saveToFile = body.saveToFile !== false;
             const routing = body.routing && typeof body.routing === "object" ? body.routing : null;
 
-            const jobId = crypto.randomUUID();
-            const job = {
-                id: jobId,
-                status: "running",
-                provider,
-                targets,
-                districtEnabled,
-                saveToFile,
-                startedAt: Date.now(),
-                finishedAt: null,
-                logs: [],
-                results: null,
-                error: null
-            };
-
-            jobs.set(jobId, job);
-            activeJobId = jobId;
-
-            if (jobs.size > 20) {
-                const oldestKey = jobs.keys().next().value;
-                if (oldestKey !== activeJobId) {
-                    jobs.delete(oldestKey);
-                }
-            }
-
-            runJobWithCapturedLogs(job, {
+            const { job } = createAndStartJob({
                 provider,
                 targets,
                 districtEnabled,
@@ -579,7 +635,7 @@ const server = http.createServer(async (req, res) => {
                 routing
             });
 
-            sendJson(res, 202, { jobId });
+            sendJson(res, 202, { jobId: job.id });
             return;
         }
 

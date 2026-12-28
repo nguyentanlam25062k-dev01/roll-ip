@@ -1,15 +1,15 @@
 const http = require("http");
-const https = require("https");
-const axios = require("axios");
 
 const config = require("../config/config");
 const sleep = require("../utils/sleep");
 const { createLimiter } = require("../utils/concurrency");
+const { buildProxyRequestConfig, getWithHardTimeout } = require("../utils/httpRequest");
 
 const httpAgent = new http.Agent({ keepAlive: true, maxSockets: 6 });
-const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 8 });
 const limitIpApi = createLimiter(6);
-const limitIpInfo = createLimiter(8);
+
+const IPAPI_RATE_LIMIT_COOLDOWN_MS = 60 * 1000;
+let directIpApiBlockedUntil = 0;
 
 function formatRegionCity(region, city) {
     const cleanRegion = String(region || "").trim();
@@ -41,52 +41,71 @@ async function fetchWithRetry(label, ip, requestFn, options = {}) {
     return "ERROR";
 }
 
-async function getIPApiLocation(ip, options = {}) {
-    const timeout = options.timeout ?? config.location.timeout;
-    return fetchWithRetry("IP-API", ip, targetIp =>
-        limitIpApi(async () => {
-            const response = await axios.get(
-                `http://ip-api.com/json/${encodeURIComponent(targetIp)}`,
-                {
-                    params: {
-                        fields: "status,message,regionName,city"
-                    },
-                    httpAgent,
-                    timeout
-                }
-            );
-
-            const data = response.data;
-            if (data?.status !== "success") {
-                throw new Error(data?.message || "IP-API trả về lỗi");
+async function requestIpApi(targetIp, extraConfig, timeout, onCleanup = null) {
+    const response = await getWithHardTimeout(
+        `http://ip-api.com/json/${encodeURIComponent(targetIp)}`,
+        {
+            ...extraConfig,
+            params: {
+                fields: "status,message,regionName,city"
             }
-
-            return formatRegionCity(data.regionName, data.city);
-        }),
-        options
+        },
+        timeout,
+        onCleanup
     );
+
+    const data = response.data;
+    if (data?.status !== "success") {
+        throw new Error(data?.message || "IP-API trả về lỗi");
+    }
+
+    return formatRegionCity(data.regionName, data.city);
 }
 
-async function getIPInfoLocation(ip, options = {}) {
+async function getIPApiLocation(ip, options = {}) {
     const timeout = options.timeout ?? config.location.timeout;
-    return fetchWithRetry("IPINFO", ip, targetIp =>
-        limitIpInfo(async () => {
-            const response = await axios.get(
-                `https://ipinfo.io/${encodeURIComponent(targetIp)}/json`,
-                {
-                    httpsAgent,
-                    timeout
-                }
-            );
+    return fetchWithRetry("IP-API", ip, async targetIp => {
+        const directBlocked = Date.now() < directIpApiBlockedUntil;
 
-            const data = response.data;
-            return formatRegionCity(data?.region, data?.city);
-        }),
-        options
-    );
+        if (!directBlocked) {
+            try {
+                return await limitIpApi(() =>
+                    requestIpApi(targetIp, { httpAgent }, timeout)
+                );
+            } catch (error) {
+                if (error?.response?.status === 429) {
+                    directIpApiBlockedUntil = Date.now() + IPAPI_RATE_LIMIT_COOLDOWN_MS;
+                }
+                if (!options.proxy) {
+                    throw error;
+                }
+            }
+        }
+
+        if (options.proxy) {
+            try {
+                const { requestConfig, onCleanup } = buildProxyRequestConfig(
+                    options.proxy,
+                    options.provider || config.rotate.provider,
+                    timeout
+                );
+                return await requestIpApi(targetIp, requestConfig, timeout, onCleanup);
+            } catch (proxyError) {
+                if (directBlocked) {
+                    return limitIpApi(() =>
+                        requestIpApi(targetIp, { httpAgent }, timeout)
+                    );
+                }
+                throw proxyError;
+            }
+        }
+
+        return limitIpApi(() =>
+            requestIpApi(targetIp, { httpAgent }, timeout)
+        );
+    }, options);
 }
 
 module.exports = {
-    getIPApiLocation,
-    getIPInfoLocation
+    getIPApiLocation
 };

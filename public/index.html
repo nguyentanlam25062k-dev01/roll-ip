@@ -231,6 +231,54 @@
             border-top: 1px solid var(--border);
         }
 
+        .auto-roll-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 12px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: var(--surface-soft);
+            border: 1px dashed var(--border-strong);
+        }
+
+        .auto-roll-fields {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .auto-inline-field {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .auto-inline-field input {
+            width: 84px !important;
+            padding: 6px 8px !important;
+            font-size: 13px !important;
+        }
+
+        button.danger {
+            background: var(--danger-text);
+            border-color: var(--danger-text);
+            color: #ffffff;
+        }
+
+        button.danger:hover:not(:disabled) {
+            opacity: 0.9;
+            background: var(--danger-text);
+            border-color: var(--danger-text);
+            color: #ffffff;
+        }
+
         .options-group {
             display: flex;
             flex-wrap: wrap;
@@ -902,6 +950,25 @@
                     <button type="button" id="runBtn" class="primary">Xoay &amp; Check Proxy</button>
                 </div>
             </div>
+
+            <div class="auto-roll-bar">
+                <div class="auto-roll-fields">
+                    <strong style="font-size:13px;">Tự động roll &amp; lưu get-ip.txt:</strong>
+                    <label class="auto-inline-field">
+                        Chu kỳ (giây)
+                        <input id="autoIntervalInput" type="number" min="15" value="120" />
+                    </label>
+                    <label class="auto-inline-field">
+                        Thời gian (giờ, 0 = liên tục)
+                        <input id="autoDurationHoursInput" type="number" min="0" step="0.5" value="0" />
+                    </label>
+                    <span id="autoRollBadge" class="badge">Tự động: Tắt</span>
+                </div>
+                <div class="btn-group">
+                    <button type="button" id="autoStartBtn">Bật tự động xoay</button>
+                    <button type="button" id="autoStopBtn" class="danger hidden">Dừng tự động</button>
+                </div>
+            </div>
         </section>
 
         <nav class="nav-tabs">
@@ -929,8 +996,6 @@
                     <select id="resultStatusFilter" style="width:auto; padding:7px 10px; font-size:13px;">
                         <option value="all">Tất cả trạng thái</option>
                         <option value="ok">Chỉ proxy sống</option>
-                        <option value="dup">Chỉ IP trùng (3 số)</option>
-                        <option value="unique">Chỉ IP mới (0 trùng)</option>
                         <option value="skipped">Chỉ chưa xoay</option>
                         <option value="err">Chỉ proxy lỗi</option>
                     </select>
@@ -945,20 +1010,18 @@
                     <thead>
                         <tr id="tableHeaderRow">
                             <th>STT</th>
+                            <th>Thao tác</th>
                             <th>PROXY</th>
                             <th>IP GỐC</th>
-                            <th>CHECK TRÙNG</th>
                             <th>CHECKIP</th>
                             <th>IP2LOCATION</th>
                             <th>IP-API</th>
-                            <th>IPINFO</th>
                             <th>ĐƠN VỊ</th>
-                            <th></th>
                         </tr>
                     </thead>
                     <tbody id="resultsBody">
                         <tr>
-                            <td colspan="10" class="empty-state">
+                            <td colspan="8" class="empty-state">
                                 Bấm <strong>Xoay &amp; Check Proxy</strong> ở trên để bắt đầu.
                             </td>
                         </tr>
@@ -1032,7 +1095,6 @@
         </section>
     </main>
 
-    <div id="dupPopover" class="dup-popover hidden"></div>
     <div id="toast" class="toast"></div>
 
     <script>
@@ -1044,13 +1106,13 @@
             lastDistrictEnabled: false,
             lastIsPreview: false,
             keyLoadSeq: 0,
-            dupCheckSeq: 0,
             filePage: 1,
             fileTotalPages: 1,
             fileSearchTimer: null,
             lastFileData: null,
             copiedKeys: new Set(),
-            openPopoverStt: null
+            autoRollTimer: null,
+            lastAutoJobId: null
         };
 
         const els = {
@@ -1074,10 +1136,14 @@
             allTargetsBtn: document.getElementById("allTargetsBtn"),
             defaultTargetsBtn: document.getElementById("defaultTargetsBtn"),
             runBtn: document.getElementById("runBtn"),
+            autoIntervalInput: document.getElementById("autoIntervalInput"),
+            autoDurationHoursInput: document.getElementById("autoDurationHoursInput"),
+            autoRollBadge: document.getElementById("autoRollBadge"),
+            autoStartBtn: document.getElementById("autoStartBtn"),
+            autoStopBtn: document.getElementById("autoStopBtn"),
             summaryStats: document.getElementById("summaryStats"),
             resultFilterInput: document.getElementById("resultFilterInput"),
             resultStatusFilter: document.getElementById("resultStatusFilter"),
-            dupPopover: document.getElementById("dupPopover"),
             tableHeaderRow: document.getElementById("tableHeaderRow"),
             resultsBody: document.getElementById("resultsBody"),
             refreshResultsBtn: document.getElementById("refreshResultsBtn"),
@@ -1122,90 +1188,6 @@
             const text = String(ip ?? "").trim();
             const match = text.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/);
             return match ? match[1] : text;
-        }
-
-        function getIpCheckPrefixes(ip) {
-            const text = String(ip ?? "").trim();
-            const match = text.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/);
-            if (!match) return [];
-            const [, a, b, c] = match;
-            const base = `${a}.${b}.`;
-            const prefixes = [];
-            for (let len = c.length; len >= 1; len--) {
-                prefixes.push(`${base}${c.slice(0, len)}`);
-            }
-            prefixes.push(base);
-            return prefixes;
-        }
-
-        function isDupCountHit(count, savedInCurrentRun) {
-            return savedInCurrentRun ? count > 1 : count > 0;
-        }
-
-        async function hydrateMissingDuplicateChecks({ savedInCurrentRun = false } = {}) {
-            const rowsToCheck = (state.lastResults || []).filter(r =>
-                !r.duplicateCheck && getIpCheckPrefixes(r.publicIP).length > 0
-            );
-            if (!rowsToCheck.length) return;
-
-            const seq = ++state.dupCheckSeq;
-            const uniquePrefixes = [...new Set(rowsToCheck.flatMap(r => getIpCheckPrefixes(r.publicIP)))];
-            const countsMap = new Map();
-
-            let cursor = 0;
-            const concurrency = Math.min(6, uniquePrefixes.length);
-            await Promise.all(
-                Array.from({ length: concurrency }, async () => {
-                    while (cursor < uniquePrefixes.length) {
-                        if (seq !== state.dupCheckSeq) return;
-                        const prefix = uniquePrefixes[cursor++];
-                        try {
-                            const params = new URLSearchParams({
-                                q: prefix,
-                                page: "1",
-                                limit: "10",
-                                order: "desc"
-                            });
-                            const res = await fetch(`/api/get-ip-file?${params.toString()}`);
-                            const data = await res.json();
-                            const latestItem = Array.isArray(data.items) && data.items.length ? data.items[0] : null;
-                            countsMap.set(prefix, {
-                                count: Number(data.totalMatches) || 0,
-                                lastRunTitle: latestItem?.runTitle || "",
-                                lastIp: ""
-                            });
-                        } catch {
-                            countsMap.set(prefix, { count: 0, lastRunTitle: "", lastIp: "" });
-                        }
-                    }
-                })
-            );
-
-            if (seq !== state.dupCheckSeq) return;
-
-            let updated = false;
-            for (const row of rowsToCheck) {
-                const prefixes = getIpCheckPrefixes(row.publicIP);
-                if (!prefixes.length) continue;
-                row.duplicateCheck = {
-                    ip: row.publicIP,
-                    savedInCurrentRun,
-                    checks: prefixes.map(prefix => {
-                        const info = countsMap.get(prefix) || { count: 0, lastRunTitle: "", lastIp: "" };
-                        return {
-                            prefix,
-                            count: info.count,
-                            lastRunTitle: info.lastRunTitle,
-                            lastIp: info.lastIp
-                        };
-                    })
-                };
-                updated = true;
-            }
-
-            if (updated) {
-                renderResultsTable();
-            }
         }
 
         function clearCopiedKeysForStt(stt) {
@@ -1352,11 +1334,9 @@
                     checkIP: item.checkIP || "-",
                     ip2Location: item.ip2Location || "-",
                     ipApi: item.ipApi || "-",
-                    ipInfo: item.ipInfo || "-",
                     organization: item.organization || "-",
                     keyTooltip: item.info ? `${item.keyLabel} • ${item.info}` : item.keyLabel,
-                    previewStatus: item.status,
-                    duplicateCheck: item.duplicateCheck || null
+                    previewStatus: item.status
                 }));
 
                 const pendingItems = state.lastResults.filter(
@@ -1369,7 +1349,6 @@
                 renderResultsTable();
 
                 if (!pendingItems.length) {
-                    hydrateMissingDuplicateChecks({ savedInCurrentRun: false });
                     setBadge(`Đã tải ${data.total} key (${provider})`, "ok");
                     return;
                 }
@@ -1413,9 +1392,7 @@
                                             row.checkIP = found.checkIP || "-";
                                             row.ip2Location = found.ip2Location || "-";
                                             row.ipApi = found.ipApi || "-";
-                                            row.ipInfo = found.ipInfo || "-";
                                             row.organization = found.organization || "-";
-                                            row.duplicateCheck = found.duplicateCheck || null;
                                         }
                                     }
                                 } else {
@@ -1434,7 +1411,6 @@
                 );
 
                 if (seq !== state.keyLoadSeq || state.currentJobId) return;
-                hydrateMissingDuplicateChecks({ savedInCurrentRun: false });
                 setBadge(`Đã tải ${data.total} key (${provider})`, "ok");
             } catch (e) {
                 if (seq !== state.keyLoadSeq) return;
@@ -1488,97 +1464,15 @@
             return `class="${cls}" data-copy="${escapeHtml(text)}"${keyAttr} title="Bấm để copy: ${escapeHtml(text)}"`;
         }
 
-        function dupTipText(chk) {
-            const lastInfo = chk.count > 0 && chk.lastRunTitle
-                ? ` • gần nhất: ${chk.lastRunTitle}${chk.lastIp ? ` (${chk.lastIp})` : ""}`
-                : "";
-            return `${chk.prefix} (${chk.count} kết quả trong get-ip.txt)${lastInfo} — Bấm để xem trong mục 3`;
-        }
-
-        function closeDupPopover() {
-            state.openPopoverStt = null;
-            els.dupPopover.classList.add("hidden");
-            els.dupPopover.innerHTML = "";
-        }
-
-        function openDupPopover(stt, anchorEl) {
-            if (state.openPopoverStt === stt && !els.dupPopover.classList.contains("hidden")) {
-                closeDupPopover();
-                return;
-            }
-            const row = (state.lastResults || []).find(item => Number(item.stt) === Number(stt));
-            const dup = row?.duplicateCheck;
-            if (!dup || !Array.isArray(dup.checks) || !dup.checks.length) {
-                closeDupPopover();
-                return;
-            }
-
-            const saved = Boolean(dup.savedInCurrentRun);
-            state.openPopoverStt = stt;
-            els.dupPopover.innerHTML = `
-                <div class="dup-popover-title">
-                    <span>Check trùng: ${escapeHtml(row.publicIP)}</span>
-                    <span>get-ip.txt</span>
-                </div>
-                ${dup.checks.map((chk, idx) => {
-                    const isHit = isDupCountHit(chk.count, saved);
-                    let cntCls = "dup-popover-cnt";
-                    if (!isHit) cntCls += " is-clean";
-                    else if (idx === 0) cntCls += " is-danger";
-                    else if (idx === 1) cntCls += " is-warn";
-                    return `
-                        <button type="button" class="dup-popover-row" data-search-file="${escapeHtml(chk.prefix)}" title="${escapeHtml(dupTipText(chk))}">
-                            <span>${escapeHtml(chk.prefix)}</span>
-                            <span class="${cntCls}">${chk.count} dòng</span>
-                        </button>
-                    `;
-                }).join("")}
-            `;
-
-            els.dupPopover.classList.remove("hidden");
-            const rect = anchorEl.getBoundingClientRect();
-            const popRect = els.dupPopover.getBoundingClientRect();
-            let top = rect.bottom + 6;
-            if (top + popRect.height > window.innerHeight - 12) {
-                top = Math.max(12, rect.top - popRect.height - 6);
-            }
-            let left = rect.left;
-            if (left + popRect.width > window.innerWidth - 12) {
-                left = Math.max(12, window.innerWidth - popRect.width - 12);
-            }
-            els.dupPopover.style.top = `${top}px`;
-            els.dupPopover.style.left = `${left}px`;
-        }
-
-        function renderDuplicateCheckCells(r) {
-            const dup = r.duplicateCheck;
-            const hasValidIp = getIpCheckPrefixes(r.publicIP).length > 0;
-            if (!dup || !Array.isArray(dup.checks) || !dup.checks.length) {
-                return hasValidIp
-                    ? `<td><span class="dup-loading">Đang check...</span></td>`
-                    : `<td>-</td>`;
-            }
-
-            const saved = Boolean(dup.savedInCurrentRun);
-            const checks = dup.checks;
-            const primary = checks[0];
-            const primaryHit = isDupCountHit(primary.count, saved);
-            const triggerCls = primaryHit ? "dup-pop-trigger is-danger" : "dup-pop-trigger is-clean";
-            const label = primaryHit ? `Trùng (${primary.count})` : `Mới (${primary.count})`;
-            const restSummary = checks.slice(1).map(c => c.count).join(" · ");
-            return `<td><button type="button" class="${triggerCls}" data-dup-popover-stt="${escapeHtml(r.stt)}" title="Bấm để xem chi tiết ${escapeHtml(checks.map(c => `${c.prefix} (${c.count})`).join(', '))}"><span class="dup-dot"></span><span>${escapeHtml(label)}</span>${restSummary ? `<span class="dup-pop-mini">${escapeHtml(restSummary)}</span>` : ""}<span>▾</span></button></td>`;
-        }
-
-        function searchPrefixInFile(prefix) {
-            const q = String(prefix || "").trim();
-            if (!q) return;
-            els.fileSearchInput.value = q;
-            loadFileView(1);
-            const fileSection = document.getElementById("fileTab");
-            if (fileSection) {
-                fileSection.scrollIntoView({ behavior: "smooth", block: "start" });
-            }
-            showToast(`Đang tìm "${q}" trong get-ip.txt`);
+        function formatRowCopyText(r) {
+            return [
+                r.stt ?? "-",
+                r.proxy || "-",
+                r.publicIP || "-",
+                r.checkIP || "-",
+                r.ip2Location || "-",
+                r.ipApi || "-"
+            ].join("\t");
         }
 
         function normalizeSearch(value) {
@@ -1594,23 +1488,17 @@
             const filterQuery = normalizeSearch(els.resultFilterInput.value);
             const statusFilter = els.resultStatusFilter.value;
 
-            closeDupPopover();
             const headerCols = [
-                "STT", "Trạng thái", "PROXY", "IP GỐC", "CHECK TRÙNG",
-                "CHECKIP", "IP2LOCATION", "IP-API", "IPINFO"
+                "STT", "Thao tác", "Trạng thái", "PROXY", "IP GỐC",
+                "CHECKIP", "IP2LOCATION", "IP-API"
             ];
             if (districtEnabled) headerCols.push("DISTRICT");
-            headerCols.push("ĐƠN VỊ", "Thao tác");
+            headerCols.push("ĐƠN VỊ");
             els.tableHeaderRow.innerHTML = headerCols.map(c => `<th>${escapeHtml(c)}</th>`).join("");
 
             const okCount = allResults.filter(r => !r.isSkipped && r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-").length;
             const errCount = allResults.filter(r => !r.isSkipped && r.publicIP === "ERROR").length;
             const skippedCount = allResults.filter(r => r.isSkipped).length;
-            const checkedDupRows = allResults.filter(r => !r.isSkipped && r.duplicateCheck && Array.isArray(r.duplicateCheck.checks) && r.duplicateCheck.checks.length > 0);
-            const dupPrimaryCount = checkedDupRows.filter(r =>
-                isDupCountHit(r.duplicateCheck.checks[0].count, Boolean(r.duplicateCheck.savedInCurrentRun))
-            ).length;
-            const uniquePrimaryCount = checkedDupRows.length - dupPrimaryCount;
 
             if (!allResults.length) {
                 els.summaryStats.innerHTML = `<span class="badge">Chưa có key nào</span>`;
@@ -1627,15 +1515,12 @@
                 els.summaryStats.innerHTML = `
                     <span class="badge run">Tổng key: ${allResults.length}</span>
                     <span class="badge ok">Sống: ${previewOkCount}/${readyCount}</span>
-                    ${checkedDupRows.length > 0 ? `<span class="badge ${dupPrimaryCount > 0 ? "err" : "ok"}">Trùng 3 số: ${dupPrimaryCount}/${checkedDupRows.length}</span>` : ""}
                     ${previewErrCount > 0 ? `<span class="badge err">Lỗi: ${previewErrCount}</span>` : ""}
                 `;
             } else {
                 const rotatedTotal = allResults.length - skippedCount;
                 els.summaryStats.innerHTML = `
                     <span class="badge ok">Sống: ${okCount}/${rotatedTotal}</span>
-                    ${checkedDupRows.length > 0 ? `<span class="badge ok">Mới (0 trùng 3 số): ${uniquePrimaryCount}</span>` : ""}
-                    ${dupPrimaryCount > 0 ? `<span class="badge err">Trùng 3 số: ${dupPrimaryCount}</span>` : ""}
                     ${skippedCount > 0 ? `<span class="badge">Chưa xoay: ${skippedCount}</span>` : ""}
                     ${errCount > 0 ? `<span class="badge err">Lỗi: ${errCount}</span>` : ""}
                 `;
@@ -1647,18 +1532,12 @@
 
             const filtered = allResults.filter(r => {
                 const isOk = !r.isSkipped && r.publicIP && r.publicIP !== "ERROR" && r.publicIP !== "SKIPPED" && r.publicIP !== "-";
-                const firstDup = r.duplicateCheck?.checks?.[0];
-                const isFirstDupHit = firstDup
-                    ? isDupCountHit(firstDup.count, Boolean(r.duplicateCheck.savedInCurrentRun))
-                    : false;
                 if (statusFilter === "ok" && !isOk) return false;
-                if (statusFilter === "dup" && !(firstDup && isFirstDupHit)) return false;
-                if (statusFilter === "unique" && !(firstDup && !isFirstDupHit)) return false;
                 if (statusFilter === "skipped" && !r.isSkipped) return false;
                 if (statusFilter === "err" && r.publicIP !== "ERROR") return false;
                 if (!filterQuery) return true;
                 const haystack = normalizeSearch([
-                    r.stt, r.proxy, r.publicIP, r.checkIP, r.ip2Location, r.ipApi, r.ipInfo, r.district, r.organization
+                    r.stt, r.proxy, r.publicIP, r.checkIP, r.ip2Location, r.ipApi, r.district, r.organization
                 ].join(" "));
                 return haystack.includes(filterQuery);
             });
@@ -1725,30 +1604,29 @@
                     ? copyableAttr(orgText, `res:${r.stt}:org:${orgText}`)
                     : "";
 
-                const rowCopyKey = `res:${r.stt}:copyBtn:${r.proxy}`;
+                const rowCopyValue = canCopyProxy ? formatRowCopyText(r) : "";
+                const rowCopyKey = `res:${r.stt}:copyBtn:${rowCopyValue}`;
                 const rowCopyDone = canCopyProxy && state.copiedKeys.has(rowCopyKey);
 
                 return `
                     <tr>
                         <td class="mono" ${sttTitle}>${escapeHtml(r.stt)}</td>
-                        <td>${statusBadge}</td>
-                        ${chipCell("proxy", r.proxy)}
-                        ${chipCell("publicIP", r.publicIP, toPublicIpPrefix(r.publicIP))}
-                        ${renderDuplicateCheckCells(r)}
-                        ${cell("checkIP", r.checkIP)}
-                        ${cell("ip2Location", r.ip2Location)}
-                        ${cell("ipApi", r.ipApi)}
-                        ${cell("ipInfo", r.ipInfo)}
-                        ${districtCell}
-                        <td ${orgCopyAttr}>${formatOrgBadge(orgText)}</td>
                         <td>
                             <div class="row-actions">
                                 <button type="button" class="mini" data-rotate-stt="${escapeHtml(r.stt)}">Xoay</button>
                                 ${canCopyProxy
-                                    ? `<button type="button" class="mini${rowCopyDone ? " btn-copied" : ""}" data-copy="${escapeHtml(r.proxy)}" data-copy-key="${escapeHtml(rowCopyKey)}" data-orig-text="Copy">${rowCopyDone ? "✓ Đã copy" : "Copy"}</button>`
+                                    ? `<button type="button" class="mini${rowCopyDone ? " btn-copied" : ""}" data-copy="${escapeHtml(rowCopyValue)}" data-copy-key="${escapeHtml(rowCopyKey)}" data-orig-text="Copy">${rowCopyDone ? "✓ Đã copy" : "Copy"}</button>`
                                     : ""}
                             </div>
                         </td>
+                        <td>${statusBadge}</td>
+                        ${chipCell("proxy", r.proxy)}
+                        ${chipCell("publicIP", r.publicIP, toPublicIpPrefix(r.publicIP))}
+                        ${cell("checkIP", r.checkIP)}
+                        ${cell("ip2Location", r.ip2Location)}
+                        ${cell("ipApi", r.ipApi)}
+                        ${districtCell}
+                        <td ${orgCopyAttr}>${formatOrgBadge(orgText)}</td>
                     </tr>
                 `;
             }).join("");
@@ -1802,7 +1680,6 @@
                     state.lastIsPreview = false;
                     state.lastDistrictEnabled = Boolean(els.districtCheck.checked);
                     renderResultsTable();
-                    hydrateMissingDuplicateChecks({ savedInCurrentRun: els.saveToFileCheck.checked });
                 }
 
                 const sec = ((data.durationMs || 0) / 1000).toFixed(1);
@@ -1934,7 +1811,6 @@
                     checkIP: parts[3],
                     ip2Location: parts[4],
                     ipApi: parts[5],
-                    ipInfo: parts[6],
                     org: parts.slice(7).join(" - ")
                 };
             }
@@ -1945,8 +1821,7 @@
                     publicIP: parts[2],
                     checkIP: parts[3],
                     ip2Location: parts[4],
-                    ipApi: "-",
-                    ipInfo: parts[5],
+                    ipApi: parts[5],
                     org: parts[6]
                 };
             }
@@ -1957,7 +1832,6 @@
                 checkIP: parts[3],
                 ip2Location: parts[4],
                 ipApi: "-",
-                ipInfo: "-",
                 org: parts.slice(5).join(" - ")
             };
         }
@@ -2025,7 +1899,6 @@
                                 <th>CHECKIP</th>
                                 <th>IP2LOCATION</th>
                                 <th>IP-API</th>
-                                <th>IPINFO</th>
                                 <th>ĐƠN VỊ</th>
                                 <th></th>
                             </tr>
@@ -2041,7 +1914,7 @@
                                     return `
                                         <tr>
                                             <td class="mono">#${item.lineNumber}</td>
-                                            <td colspan="10">${highlightText(item.text, query)}</td>
+                                            <td colspan="9">${highlightText(item.text, query)}</td>
                                         </tr>
                                     `;
                                 }
@@ -2077,7 +1950,6 @@
                                         <td class="${errCls(parsed.checkIP)}">${highlightText(parsed.checkIP, query)}</td>
                                         <td class="${errCls(parsed.ip2Location)}">${highlightText(parsed.ip2Location, query)}</td>
                                         <td class="${errCls(parsed.ipApi)}">${highlightText(parsed.ipApi, query)}</td>
-                                        <td class="${errCls(parsed.ipInfo)}">${highlightText(parsed.ipInfo, query)}</td>
                                         <td class="${errCls(parsed.org)}">${highlightText(parsed.org, query)}</td>
                                         <td>${copyBtn}</td>
                                     </tr>
@@ -2164,9 +2036,7 @@
                                 checkIP: "-",
                                 ip2Location: "-",
                                 ipApi: "-",
-                                ipInfo: "-",
                                 organization: "-",
-                                duplicateCheck: null,
                                 isSkipped: true
                             };
                         }
@@ -2179,7 +2049,6 @@
                     });
                     state.lastDistrictEnabled = Boolean(job.districtEnabled);
                     renderResultsTable();
-                    hydrateMissingDuplicateChecks({ savedInCurrentRun: job.saveToFile !== false });
                     loadHistory();
                     loadFileView(1);
                 } else {
@@ -2224,6 +2093,134 @@
                 els.runBtn.disabled = false;
                 setBadge("Lỗi: " + e.message, "err");
                 showToast(e.message);
+            }
+        }
+
+        function formatRemainTime(ms) {
+            const totalSec = Math.max(0, Math.ceil(ms / 1000));
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = totalSec % 60;
+            if (h > 0) return `${h}g ${m}p`;
+            if (m > 0) return `${m}p ${s}s`;
+            return `${s}s`;
+        }
+
+        function renderAutoRollStatus(snap) {
+            if (!snap || !snap.enabled) {
+                els.autoStartBtn.classList.remove("hidden");
+                els.autoStopBtn.classList.add("hidden");
+                els.autoIntervalInput.disabled = false;
+                els.autoDurationHoursInput.disabled = false;
+                if (snap && snap.runsCompleted > 0) {
+                    els.autoRollBadge.textContent = `Tự động: Đã dừng (đã chạy ${snap.runsCompleted} lần)`;
+                } else {
+                    els.autoRollBadge.textContent = "Tự động: Tắt";
+                }
+                els.autoRollBadge.className = "badge";
+                return;
+            }
+
+            els.autoStartBtn.classList.add("hidden");
+            els.autoStopBtn.classList.remove("hidden");
+            els.autoIntervalInput.disabled = true;
+            els.autoDurationHoursInput.disabled = true;
+
+            const now = snap.serverTime || Date.now();
+            const parts = [`Tự động (${snap.provider}): đã chạy ${snap.runsCompleted} lần`];
+
+            if (snap.endAt) {
+                parts.push(`còn ${formatRemainTime(snap.endAt - now)}`);
+            }
+
+            if (snap.nextRunAt) {
+                const remainSec = Math.max(0, Math.ceil((snap.nextRunAt - now) / 1000));
+                parts.push(`lần tiếp theo sau ${remainSec}s`);
+            } else {
+                parts.push("đang chạy...");
+            }
+
+            els.autoRollBadge.textContent = parts.join(" • ");
+            els.autoRollBadge.className = "badge run";
+        }
+
+        async function pollAutoRoll() {
+            if (state.autoRollTimer) {
+                clearTimeout(state.autoRollTimer);
+                state.autoRollTimer = null;
+            }
+
+            try {
+                const res = await fetch("/api/auto-roll");
+                const snap = await res.json();
+                renderAutoRollStatus(snap);
+
+                if (snap.enabled) {
+                    if (snap.lastJobId && snap.lastJobId !== state.lastAutoJobId && !state.currentJobId) {
+                        state.lastAutoJobId = snap.lastJobId;
+                        state.currentJobId = snap.lastJobId;
+                        els.runBtn.disabled = true;
+                        pollJob(snap.lastJobId);
+                    }
+                    state.autoRollTimer = setTimeout(pollAutoRoll, 1000);
+                }
+            } catch {
+                state.autoRollTimer = setTimeout(pollAutoRoll, 3000);
+            }
+        }
+
+        async function startAutoRoll() {
+            els.autoStartBtn.disabled = true;
+            try {
+                const intervalSeconds = Math.max(15, Number(els.autoIntervalInput.value) || 120);
+                const rawHours = Number(els.autoDurationHoursInput.value);
+                const durationHours = Number.isFinite(rawHours) && rawHours >= 0 ? rawHours : 0;
+                els.autoIntervalInput.value = String(intervalSeconds);
+                els.autoDurationHoursInput.value = String(durationHours);
+
+                const res = await fetch("/api/auto-roll/start", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        provider: els.providerSelect.value,
+                        targets: els.targetsInput.value.trim() || "all",
+                        districtEnabled: els.districtCheck.checked,
+                        routing: getRoutingPayload(),
+                        intervalSeconds,
+                        durationHours,
+                        runImmediately: true
+                    })
+                });
+                const snap = await res.json();
+                if (!res.ok) {
+                    throw new Error(snap.error || "Không bật được tự động xoay");
+                }
+                state.lastAutoJobId = null;
+                renderAutoRollStatus(snap);
+                pollAutoRoll();
+                showToast(
+                    durationHours > 0
+                        ? `Đã bật tự động roll mỗi ${intervalSeconds}s trong ${durationHours} giờ`
+                        : `Đã bật tự động roll mỗi ${intervalSeconds}s`
+                );
+            } catch (e) {
+                showToast("Lỗi: " + e.message);
+            } finally {
+                els.autoStartBtn.disabled = false;
+            }
+        }
+
+        async function stopAutoRoll() {
+            els.autoStopBtn.disabled = true;
+            try {
+                const res = await fetch("/api/auto-roll/stop", { method: "POST" });
+                const snap = await res.json();
+                renderAutoRollStatus(snap);
+                showToast("Đã dừng tự động roll");
+            } catch (e) {
+                showToast("Lỗi dừng: " + e.message);
+            } finally {
+                els.autoStopBtn.disabled = false;
             }
         }
 
@@ -2274,6 +2271,16 @@
             loadHistory();
             loadFileView(1);
 
+            if (cfg.autoRoll) {
+                els.autoIntervalInput.value = String(cfg.autoRoll.intervalSeconds ?? 120);
+                els.autoDurationHoursInput.value = String(cfg.autoRoll.durationHours ?? 0);
+                renderAutoRollStatus(cfg.autoRoll);
+                if (cfg.autoRoll.enabled) {
+                    state.lastAutoJobId = cfg.autoRoll.lastJobId || null;
+                    pollAutoRoll();
+                }
+            }
+
             if (cfg.activeJobId) {
                 els.runBtn.disabled = true;
                 state.currentJobId = cfg.activeJobId;
@@ -2301,6 +2308,8 @@
         });
 
         els.runBtn.addEventListener("click", startRun);
+        els.autoStartBtn.addEventListener("click", startAutoRoll);
+        els.autoStopBtn.addEventListener("click", stopAutoRoll);
         els.refreshResultsBtn.addEventListener("click", () => {
             if (state.currentJobId) {
                 showToast("Đang có tiến trình chạy, vui lòng đợi.");
@@ -2313,20 +2322,6 @@
         els.resultStatusFilter.addEventListener("change", renderResultsTable);
 
         els.resultsBody.addEventListener("click", e => {
-            const popTrigger = e.target.closest("[data-dup-popover-stt]");
-            if (popTrigger) {
-                e.stopPropagation();
-                openDupPopover(Number(popTrigger.dataset.dupPopoverStt), popTrigger);
-                return;
-            }
-
-            const searchBtn = e.target.closest("[data-search-file]");
-            if (searchBtn && searchBtn.dataset.searchFile) {
-                closeDupPopover();
-                searchPrefixInFile(searchBtn.dataset.searchFile);
-                return;
-            }
-
             const rotateBtn = e.target.closest("[data-rotate-stt]");
             if (rotateBtn) {
                 const stt = Number(rotateBtn.dataset.rotateStt);
@@ -2348,21 +2343,6 @@
                 window.copyText(copyTarget.dataset.copy, copyTarget);
             }
         });
-
-        els.dupPopover.addEventListener("click", e => {
-            e.stopPropagation();
-            const searchBtn = e.target.closest("[data-search-file]");
-            if (searchBtn && searchBtn.dataset.searchFile) {
-                closeDupPopover();
-                searchPrefixInFile(searchBtn.dataset.searchFile);
-            }
-        });
-
-        document.addEventListener("click", () => closeDupPopover());
-        document.addEventListener("keydown", e => {
-            if (e.key === "Escape") closeDupPopover();
-        });
-        window.addEventListener("scroll", () => closeDupPopover(), true);
 
         els.fileSearchBtn.addEventListener("click", () => loadFileView(1));
         els.fileRefreshBtn.addEventListener("click", () => loadFileView(state.filePage));

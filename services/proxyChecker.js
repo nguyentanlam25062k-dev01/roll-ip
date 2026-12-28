@@ -1,9 +1,8 @@
 const net = require("net");
-const axios = require("axios");
-const { SocksProxyAgent } = require("socks-proxy-agent");
 
 const config = require("../config/config");
 const sleep = require("../utils/sleep");
+const { buildProxyRequestConfig, getWithHardTimeout } = require("../utils/httpRequest");
 
 const {
     getCheckIPLocation
@@ -14,8 +13,7 @@ const {
 } = require("./ip2location");
 
 const {
-    getIPApiLocation,
-    getIPInfoLocation
+    getIPApiLocation
 } = require("./extraGeoIp");
 
 const GEO_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -48,7 +46,6 @@ function createStatusResult(stt, proxy, status) {
         checkIP: status,
         ip2Location: status,
         ipApi: status,
-        ipInfo: status,
         organization: status
     };
 }
@@ -87,37 +84,20 @@ async function getPublicIP(proxy, providerOverride = null, options = {}) {
     ) {
         try {
 
-            if (!proxy || !/^\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}$/.test(proxy)) {
-                throw new Error("Proxy không hợp lệ");
-            }
-
-            const requestConfig = {
+            const { requestConfig, onCleanup } = buildProxyRequestConfig(
+                proxy,
+                activeProvider,
                 timeout
-            };
-
-            if (["fproxy", "ctproxy", "kiotproxy", "nestproxy"].includes(activeProvider)) {
-                const [host, port] = proxy.split(":");
-                requestConfig.proxy = {
-                    host,
-                    port: Number(port)
-                };
-            } else {
-                const agent =
-                    new SocksProxyAgent(
-                        `socks5h://${proxy}`
-                    );
-
-                requestConfig.httpAgent = agent;
-                requestConfig.httpsAgent = agent;
-                requestConfig.proxy = false;
-            }
+            );
 
             const endpoint =
                 IP_CHECK_ENDPOINTS[(attempt - 1) % IP_CHECK_ENDPOINTS.length];
 
-            const response = await axios.get(
+            const response = await getWithHardTimeout(
                 endpoint.url,
-                requestConfig
+                requestConfig,
+                timeout,
+                onCleanup
             );
 
             const ip = endpoint.extract(response.data);
@@ -185,7 +165,9 @@ async function checkProxy(
     const locOptions = {
         timeout: options.locationTimeout ?? config.location.timeout,
         retry: options.locationRetry ?? config.location.retry,
-        retryDelay: options.locationRetryDelay ?? config.location.retryDelay
+        retryDelay: options.locationRetryDelay ?? config.location.retryDelay,
+        proxy,
+        provider: providerOverride || config.rotate.provider
     };
 
 
@@ -195,24 +177,21 @@ async function checkProxy(
     let checkIPText = "ERROR";
     let ip2LocationText = "ERROR";
     let ipApiText = "ERROR";
-    let ipInfoText = "ERROR";
     let organization = "ERROR";
 
 
     // =========================
-    // CHECKIP + IP2LOCATION + IP-API + IPINFO
+    // CHECKIP + IP2LOCATION + IP-API
     // chạy độc lập
     // =========================
     const [
         checkIPResult,
         ip2LocationResult,
-        ipApiResult,
-        ipInfoResult
+        ipApiResult
     ] = await Promise.allSettled([
         getCheckIPLocation(publicIP, locOptions),
         getIP2Location(publicIP, locOptions),
-        getIPApiLocation(publicIP, locOptions),
-        getIPInfoLocation(publicIP, locOptions)
+        getIPApiLocation(publicIP, locOptions)
     ]);
 
 
@@ -276,13 +255,6 @@ async function checkProxy(
         ipApiText = ipApiResult.value;
     }
 
-    if (
-        ipInfoResult.status === "fulfilled" &&
-        ipInfoResult.value
-    ) {
-        ipInfoText = ipInfoResult.value;
-    }
-
 
     // =========================
     // KẾT QUẢ
@@ -296,7 +268,6 @@ async function checkProxy(
             checkIP: checkIPText,
             ip2Location: ip2LocationText,
             ipApi: ipApiText,
-            ipInfo: ipInfoText,
             organization
         });
     }
@@ -308,7 +279,6 @@ async function checkProxy(
         checkIP: checkIPText,
         ip2Location: ip2LocationText,
         ipApi: ipApiText,
-        ipInfo: ipInfoText,
         organization
     };
 }
@@ -338,9 +308,7 @@ async function checkProxies(proxies, targets = "all", providerOverride = null, o
 async function getDevicePublicIP() {
     for (const endpoint of IP_CHECK_ENDPOINTS) {
         try {
-            const response = await axios.get(endpoint.url, {
-                timeout: config.proxy.timeout
-            });
+            const response = await getWithHardTimeout(endpoint.url, {}, config.proxy.timeout);
             const ip = endpoint.extract(response.data);
             if (ip && net.isIP(String(ip).trim()) !== 0) {
                 return String(ip).trim();

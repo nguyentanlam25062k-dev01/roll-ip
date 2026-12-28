@@ -39,8 +39,7 @@ function createTable(results) {
         "IP GỐC".padEnd(20) +
         "CHECKIP".padEnd(25) +
         "IP2LOCATION".padEnd(40) +
-        "IP-API".padEnd(40) +
-        "IPINFO".padEnd(46);
+        "IP-API".padEnd(40);
 
     if (config.district.enabled) {
         header +=
@@ -78,11 +77,7 @@ function createTable(results) {
 
             String(
                 result.ipApi || "Unknown"
-            ).padEnd(40) +
-
-            String(
-                result.ipInfo || "Unknown"
-            ).padEnd(46);
+            ).padEnd(40);
 
 
         if (config.district.enabled) {
