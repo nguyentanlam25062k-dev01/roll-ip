@@ -34,6 +34,36 @@ let activeJobId = null;
 let cachedNestProvinces = null;
 let cachedOutputIndex = null;
 
+function serializeJob(job) {
+    return {
+        ...job,
+        durationMs: (job.finishedAt || Date.now()) - job.startedAt
+    };
+}
+
+function writeSseEvent(res, eventName, payload) {
+    if (res.writableEnded || res.destroyed) return;
+    res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+}
+
+function broadcastJobEvent(jobId, eventName, payload, { closeAfter = false } = {}) {
+    const subs = jobSubscribers.get(jobId);
+    if (!subs || subs.size === 0) return;
+    for (const res of [...subs]) {
+        try {
+            writeSseEvent(res, eventName, payload);
+            if (closeAfter && !res.writableEnded) {
+                res.end();
+            }
+        } catch {
+            subs.delete(res);
+        }
+    }
+    if (closeAfter) {
+        jobSubscribers.delete(jobId);
+    }
+}
+
 const autoRollState = {
     enabled: false,
     provider: null,
