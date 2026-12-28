@@ -1,3 +1,5 @@
+const http = require("http");
+const https = require("https");
 const axios = require("axios");
 const { SocksProxyAgent } = require("socks-proxy-agent");
 
@@ -14,14 +16,21 @@ function buildProxyRequestConfig(proxy, provider, timeout = 10000) {
     const cleanProxy = String(proxy).trim();
     if (HTTP_PROXY_PROVIDERS.includes(provider)) {
         const [host, port] = cleanProxy.split(":");
+        const httpAgent = new http.Agent({ keepAlive: false });
+        const httpsAgent = new https.Agent({ keepAlive: false });
         return {
             requestConfig: {
                 proxy: {
                     host,
                     port: Number(port)
-                }
+                },
+                httpAgent,
+                httpsAgent
             },
-            onCleanup: null
+            onCleanup: () => {
+                httpAgent.destroy();
+                httpsAgent.destroy();
+            }
         };
     }
 
@@ -77,6 +86,7 @@ async function getWithHardTimeout(url, requestConfig = {}, timeoutMs = 10000, on
         timeout: effectiveTimeout,
         signal: controller.signal
     });
+    requestPromise.catch(() => {});
 
     const hardTimeoutPromise = new Promise((_, reject) => {
         hardTimer = setTimeout(() => {
