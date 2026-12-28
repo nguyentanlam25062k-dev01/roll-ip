@@ -6,12 +6,12 @@ const { getFastHideTokens } = require("./fasthideTokens");
 
 const PROXY_REGEX = /^\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}$/;
 const PREVIEW_CHECK_OPTIONS = {
-    proxyTimeout: 6000,
+    proxyTimeout: 5000,
     proxyRetry: 2,
-    proxyRetryDelay: 400,
+    proxyRetryDelay: 300,
     locationTimeout: 6000,
     locationRetry: 2,
-    locationRetryDelay: 500,
+    locationRetryDelay: 400,
     useGeoCache: true
 };
 

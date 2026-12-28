@@ -115,6 +115,15 @@ async function getPublicIP(proxy, providerOverride = null, options = {}) {
             if (attempt < maxAttempts) {
                 await sleep(retryDelay);
             }
+        } finally {
+            if (timer) clearTimeout(timer);
+            for (const agent of agentsToDestroy) {
+                try {
+                    if (typeof agent.destroy === "function") agent.destroy();
+                } catch {
+                    // ignore
+                }
+            }
         }
     }
 

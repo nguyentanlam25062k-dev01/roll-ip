@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -50,7 +51,9 @@
             --shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
         }
 
-        * { box-sizing: border-box; }
+        * {
+            box-sizing: border-box;
+        }
 
         body {
             margin: 0;
@@ -187,9 +190,17 @@
         }
 
         @media (max-width: 768px) {
-            .targets-wrap { grid-column: span 1; }
-            .container { padding: 14px 12px 40px; }
-            .topbar-inner { padding: 10px 12px; }
+            .targets-wrap {
+                grid-column: span 1;
+            }
+
+            .container {
+                padding: 14px 12px 40px;
+            }
+
+            .topbar-inner {
+                padding: 10px 12px;
+            }
         }
 
         label.field {
@@ -215,7 +226,8 @@
             transition: border-color 0.15s, box-shadow 0.15s;
         }
 
-        input:focus, select:focus {
+        input:focus,
+        select:focus {
             border-color: var(--primary);
             box-shadow: 0 0 0 3px var(--primary-soft);
         }
@@ -433,7 +445,8 @@
             margin-bottom: 12px;
         }
 
-        .toolbar-left, .toolbar-right {
+        .toolbar-left,
+        .toolbar-right {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
@@ -794,8 +807,14 @@
             word-break: break-word;
         }
 
-        .log-line.error { color: #fca5a5; }
-        .log-time { color: #64748b; margin-right: 8px; }
+        .log-line.error {
+            color: #fca5a5;
+        }
+
+        .log-time {
+            color: #64748b;
+            margin-right: 8px;
+        }
 
         .history-item {
             border: 1px solid var(--border);
@@ -855,9 +874,12 @@
             transform: translateY(0);
         }
 
-        .hidden { display: none !important; }
+        .hidden {
+            display: none !important;
+        }
     </style>
 </head>
+
 <body>
     <header class="topbar">
         <div class="topbar-inner">
@@ -973,107 +995,101 @@
 
         <nav class="nav-tabs">
             <button type="button" class="tab-btn active" data-tab="mainView">Kết quả &amp; Tra cứu get-ip.txt</button>
-            <button type="button" class="tab-btn" data-tab="logsTab">Log tiến trình (<span id="logCount">0</span>)</button>
+            <button type="button" class="tab-btn" data-tab="logsTab">Log tiến trình (<span
+                    id="logCount">0</span>)</button>
             <button type="button" class="tab-btn" data-tab="historyTab">10 phiên gần nhất</button>
         </nav>
 
         <div id="mainView">
-        <section id="resultsTab" class="card">
-            <div class="card-title">
-                <span>2. Kết quả hiện tại</span>
-            </div>
-            <div class="toolbar">
-                <div class="toolbar-left" id="summaryStats">
-                    <span class="badge">Chưa chạy</span>
+            <section id="resultsTab" class="card">
+                <div class="card-title">
+                    <span>2. Kết quả hiện tại</span>
                 </div>
-                <div class="toolbar-right">
-                    <input
-                        id="resultFilterInput"
-                        class="search-input-inline"
-                        type="text"
-                        placeholder="Lọc nhanh kết quả (IP, tỉnh, mạng)..."
-                    />
-                    <select id="resultStatusFilter" style="width:auto; padding:7px 10px; font-size:13px;">
-                        <option value="all">Tất cả trạng thái</option>
-                        <option value="ok">Chỉ proxy sống</option>
-                        <option value="skipped">Chỉ chưa xoay</option>
-                        <option value="err">Chỉ proxy lỗi</option>
+                <div class="toolbar">
+                    <div class="toolbar-left" id="summaryStats">
+                        <span class="badge">Chưa chạy</span>
+                    </div>
+                    <div class="toolbar-right">
+                        <input id="resultFilterInput" class="search-input-inline" type="text"
+                            placeholder="Lọc nhanh kết quả (IP, tỉnh, mạng)..." />
+                        <select id="resultStatusFilter" style="width:auto; padding:7px 10px; font-size:13px;">
+                            <option value="all">Tất cả trạng thái</option>
+                            <option value="ok">Chỉ proxy sống</option>
+                            <option value="skipped">Chỉ chưa xoay</option>
+                            <option value="err">Chỉ proxy lỗi</option>
+                        </select>
+                        <button type="button" id="refreshResultsBtn">Làm mới</button>
+                        <button type="button" id="copyProxiesBtn" disabled>Copy IP:PORT sống</button>
+                        <button type="button" id="copyPublicIpsBtn" disabled>Copy IP gốc</button>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr id="tableHeaderRow">
+                                <th>STT</th>
+                                <th>Thao tác</th>
+                                <th>PROXY</th>
+                                <th>IP GỐC</th>
+                                <th>CHECKIP</th>
+                                <th>IP2LOCATION</th>
+                                <th>IP-API</th>
+                                <th>ĐƠN VỊ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsBody">
+                            <tr>
+                                <td colspan="8" class="empty-state">
+                                    Bấm <strong>Xoay &amp; Check Proxy</strong> ở trên để bắt đầu.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="fileTab" class="card">
+                <div class="card-title">
+                    <span>3. Tra cứu file <code>output/get-ip.txt</code></span>
+                </div>
+                <div class="search-bar-full">
+                    <input id="fileSearchInput" type="text"
+                        placeholder="Tìm trong toàn bộ output/get-ip.txt (IP, proxy, tỉnh thành, nhà mạng, ngày giờ, provider...)" />
+                    <select id="fileOrderSelect">
+                        <option value="desc">Mới nhất trước</option>
+                        <option value="asc">Từ đầu file</option>
                     </select>
-                    <button type="button" id="refreshResultsBtn">Làm mới</button>
-                    <button type="button" id="copyProxiesBtn" disabled>Copy IP:PORT sống</button>
-                    <button type="button" id="copyPublicIpsBtn" disabled>Copy IP gốc</button>
+                    <select id="fileViewModeSelect">
+                        <option value="table">Xem dạng bảng (dễ đọc)</option>
+                        <option value="raw">Xem dạng text gốc</option>
+                    </select>
+                    <button type="button" id="fileSearchBtn" class="primary">Tìm kiếm</button>
+                    <button type="button" id="fileClearBtn">Xóa lọc</button>
+                    <button type="button" id="fileRefreshBtn">Làm mới</button>
+                    <a href="/api/get-ip-file/download" style="text-decoration:none;">
+                        <button type="button">Tải file</button>
+                    </a>
                 </div>
-            </div>
 
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr id="tableHeaderRow">
-                            <th>STT</th>
-                            <th>Thao tác</th>
-                            <th>PROXY</th>
-                            <th>IP GỐC</th>
-                            <th>CHECKIP</th>
-                            <th>IP2LOCATION</th>
-                            <th>IP-API</th>
-                            <th>ĐƠN VỊ</th>
-                        </tr>
-                    </thead>
-                    <tbody id="resultsBody">
-                        <tr>
-                            <td colspan="8" class="empty-state">
-                                Bấm <strong>Xoay &amp; Check Proxy</strong> ở trên để bắt đầu.
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <section id="fileTab" class="card">
-            <div class="card-title">
-                <span>3. Tra cứu file <code>output/get-ip.txt</code></span>
-            </div>
-            <div class="search-bar-full">
-                <input
-                    id="fileSearchInput"
-                    type="text"
-                    placeholder="Tìm trong toàn bộ output/get-ip.txt (IP, proxy, tỉnh thành, nhà mạng, ngày giờ, provider...)"
-                />
-                <select id="fileOrderSelect">
-                    <option value="desc">Mới nhất trước</option>
-                    <option value="asc">Từ đầu file</option>
-                </select>
-                <select id="fileViewModeSelect">
-                    <option value="table">Xem dạng bảng (dễ đọc)</option>
-                    <option value="raw">Xem dạng text gốc</option>
-                </select>
-                <button type="button" id="fileSearchBtn" class="primary">Tìm kiếm</button>
-                <button type="button" id="fileClearBtn">Xóa lọc</button>
-                <button type="button" id="fileRefreshBtn">Làm mới</button>
-                <a href="/api/get-ip-file/download" style="text-decoration:none;">
-                    <button type="button">Tải file</button>
-                </a>
-            </div>
-
-            <div class="toolbar">
-                <div class="toolbar-left" id="fileStatsBar">
-                    <span class="badge">Đang tải thông tin file...</span>
+                <div class="toolbar">
+                    <div class="toolbar-left" id="fileStatsBar">
+                        <span class="badge">Đang tải thông tin file...</span>
+                    </div>
                 </div>
-            </div>
 
-            <div id="fileViewerContainer">
-                <div class="empty-state">Đang tải dữ liệu...</div>
-            </div>
-
-            <div class="pagination-bar">
-                <div id="filePageInfo" class="badge">Trang 1 / 1</div>
-                <div class="btn-group">
-                    <button type="button" id="filePrevBtn" disabled>← Trang trước</button>
-                    <button type="button" id="fileNextBtn" disabled>Trang sau →</button>
+                <div id="fileViewerContainer">
+                    <div class="empty-state">Đang tải dữ liệu...</div>
                 </div>
-            </div>
-        </section>
+
+                <div class="pagination-bar">
+                    <div id="filePageInfo" class="badge">Trang 1 / 1</div>
+                    <div class="btn-group">
+                        <button type="button" id="filePrevBtn" disabled>← Trang trước</button>
+                        <button type="button" id="fileNextBtn" disabled>Trang sau →</button>
+                    </div>
+                </div>
+            </section>
         </div>
 
         <section id="logsTab" class="card hidden">
@@ -1102,6 +1118,9 @@
             config: null,
             currentJobId: null,
             pollTimer: null,
+            jobEventSource: null,
+            runClockTimer: null,
+            currentLogs: [],
             lastResults: [],
             lastDistrictEnabled: false,
             lastIsPreview: false,
@@ -1353,64 +1372,128 @@
                     return;
                 }
 
-                const chunkSize = 5;
-                const chunks = [];
-                for (let i = 0; i < pendingItems.length; i += chunkSize) {
-                    chunks.push(pendingItems.slice(i, i + chunkSize));
-                }
-
+                const rowByStt = new Map(pendingItems.map(r => [Number(r.stt), r]));
                 let checkedCount = 0;
                 const totalToCheck = pendingItems.length;
                 setBadge(`Đã tải ${data.total} key — đang check IP (0/${totalToCheck})...`, "run");
 
-                let chunkCursor = 0;
-                const parallelBatches = Math.min(2, chunks.length);
-                await Promise.all(
-                    Array.from({ length: parallelBatches }, async () => {
-                        while (chunkCursor < chunks.length) {
-                            if (seq !== state.keyLoadSeq || state.currentJobId) return;
-                            const batch = chunks[chunkCursor++];
-                            try {
-                                const checkRes = await fetch("/api/check-proxies", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({
-                                        provider,
-                                        items: batch.map(b => ({ stt: b.stt, proxy: b.proxy }))
-                                    })
-                                });
-                                const checkData = await checkRes.json();
-                                if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                const applyCheckedRow = found => {
+                    if (!found) return;
+                    const row = rowByStt.get(Number(found.stt));
+                    if (!row || !row.previewChecking) return;
+                    row.previewChecking = false;
+                    row.publicIP = found.publicIP || "-";
+                    row.checkIP = found.checkIP || "-";
+                    row.ip2Location = found.ip2Location || "-";
+                    row.ipApi = found.ipApi || "-";
+                    row.organization = found.organization || "-";
+                    checkedCount++;
+                };
 
-                                if (checkRes.ok && Array.isArray(checkData.results)) {
-                                    const byStt = new Map(checkData.results.map(item => [Number(item.stt), item]));
-                                    for (const row of batch) {
-                                        row.previewChecking = false;
-                                        const found = byStt.get(Number(row.stt));
-                                        if (found) {
-                                            row.publicIP = found.publicIP || "-";
-                                            row.checkIP = found.checkIP || "-";
-                                            row.ip2Location = found.ip2Location || "-";
-                                            row.ipApi = found.ipApi || "-";
-                                            row.organization = found.organization || "-";
+                let streamedOk = false;
+                try {
+                    const streamRes = await fetch("/api/check-proxies/stream", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            provider,
+                            items: pendingItems.map(b => ({ stt: b.stt, proxy: b.proxy }))
+                        })
+                    });
+
+                    if (streamRes.ok && streamRes.body && typeof streamRes.body.getReader === "function") {
+                        streamedOk = true;
+                        const reader = streamRes.body.getReader();
+                        const decoder = new TextDecoder();
+                        let buffer = "";
+
+                        while (true) {
+                            const { value, done } = await reader.read();
+                            if (seq !== state.keyLoadSeq || state.currentJobId) {
+                                reader.cancel().catch(() => {});
+                                return;
+                            }
+                            if (value) {
+                                buffer += decoder.decode(value, { stream: true });
+                                let nlIdx;
+                                let changed = false;
+                                while ((nlIdx = buffer.indexOf("\n")) !== -1) {
+                                    const line = buffer.slice(0, nlIdx).trim();
+                                    buffer = buffer.slice(nlIdx + 1);
+                                    if (!line) continue;
+                                    try {
+                                        applyCheckedRow(JSON.parse(line));
+                                        changed = true;
+                                    } catch {
+                                        // ignore malformed line
+                                    }
+                                }
+                                if (changed) {
+                                    renderResultsTable();
+                                    setBadge(`Đang check IP (${checkedCount}/${totalToCheck}) — ${provider}`, "run");
+                                }
+                            }
+                            if (done) break;
+                        }
+
+                        if (buffer.trim()) {
+                            try {
+                                applyCheckedRow(JSON.parse(buffer.trim()));
+                            } catch {
+                                // ignore
+                            }
+                        }
+                    }
+                } catch {
+                    // Fallback xuống /api/check-proxies bên dưới
+                }
+
+                if (!streamedOk) {
+                    const chunkSize = 5;
+                    const chunks = [];
+                    for (let i = 0; i < pendingItems.length; i += chunkSize) {
+                        chunks.push(pendingItems.slice(i, i + chunkSize));
+                    }
+                    let chunkCursor = 0;
+                    const parallelBatches = Math.min(2, chunks.length);
+                    await Promise.all(
+                        Array.from({ length: parallelBatches }, async () => {
+                            while (chunkCursor < chunks.length) {
+                                if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                                const batch = chunks[chunkCursor++];
+                                try {
+                                    const checkRes = await fetch("/api/check-proxies", {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                            provider,
+                                            items: batch.map(b => ({ stt: b.stt, proxy: b.proxy }))
+                                        })
+                                    });
+                                    const checkData = await checkRes.json();
+                                    if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                                    if (checkRes.ok && Array.isArray(checkData.results)) {
+                                        for (const found of checkData.results) {
+                                            applyCheckedRow(found);
                                         }
                                     }
-                                } else {
-                                    for (const row of batch) row.previewChecking = false;
+                                } catch {
+                                    // handled below
                                 }
-                            } catch {
                                 for (const row of batch) row.previewChecking = false;
+                                if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                                renderResultsTable();
+                                setBadge(`Đang check IP (${checkedCount}/${totalToCheck}) — ${provider}`, "run");
                             }
+                        })
+                    );
+                }
 
-                            checkedCount += batch.length;
-                            if (seq !== state.keyLoadSeq || state.currentJobId) return;
-                            renderResultsTable();
-                            setBadge(`Đang check IP (${checkedCount}/${totalToCheck}) — ${provider}`, "run");
-                        }
-                    })
-                );
-
+                for (const row of pendingItems) {
+                    row.previewChecking = false;
+                }
                 if (seq !== state.keyLoadSeq || state.currentJobId) return;
+                renderResultsTable();
                 setBadge(`Đã tải ${data.total} key (${provider})`, "ok");
             } catch (e) {
                 if (seq !== state.keyLoadSeq) return;
@@ -1615,8 +1698,8 @@
                             <div class="row-actions">
                                 <button type="button" class="mini" data-rotate-stt="${escapeHtml(r.stt)}">Xoay</button>
                                 ${canCopyProxy
-                                    ? `<button type="button" class="mini${rowCopyDone ? " btn-copied" : ""}" data-copy="${escapeHtml(rowCopyValue)}" data-copy-key="${escapeHtml(rowCopyKey)}" data-orig-text="Copy">${rowCopyDone ? "✓ Đã copy" : "Copy"}</button>`
-                                    : ""}
+                        ? `<button type="button" class="mini${rowCopyDone ? " btn-copied" : ""}" data-copy="${escapeHtml(rowCopyValue)}" data-copy-key="${escapeHtml(rowCopyKey)}" data-orig-text="Copy">${rowCopyDone ? "✓ Đã copy" : "Copy"}</button>`
+                        : ""}
                             </div>
                         </td>
                         <td>${statusBadge}</td>
@@ -1705,14 +1788,33 @@
         }
 
         function renderLogs(logs) {
-            els.logCount.textContent = String(logs.length);
-            if (!logs.length) {
+            state.currentLogs = Array.isArray(logs) ? [...logs] : [];
+            els.logCount.textContent = String(state.currentLogs.length);
+            if (!state.currentLogs.length) {
                 els.logBox.innerHTML = `<div class="log-line">Chưa có log.</div>`;
                 return;
             }
-            els.logBox.innerHTML = logs
+            els.logBox.innerHTML = state.currentLogs
                 .map(l => `<div class="log-line ${l.level === "error" ? "error" : ""}"><span class="log-time">[${escapeHtml(l.time)}]</span>${escapeHtml(l.text)}</div>`)
                 .join("");
+            els.logBox.scrollTop = els.logBox.scrollHeight;
+        }
+
+        function appendLogEntry(entry) {
+            if (!entry) return;
+            if (!state.currentLogs.length) {
+                els.logBox.innerHTML = "";
+            }
+            state.currentLogs.push(entry);
+            if (state.currentLogs.length > 500) {
+                state.currentLogs.shift();
+                if (els.logBox.firstChild) els.logBox.removeChild(els.logBox.firstChild);
+            }
+            const div = document.createElement("div");
+            div.className = `log-line ${entry.level === "error" ? "error" : ""}`;
+            div.innerHTML = `<span class="log-time">[${escapeHtml(entry.time)}]</span>${escapeHtml(entry.text)}`;
+            els.logBox.appendChild(div);
+            els.logCount.textContent = String(state.currentLogs.length);
             els.logBox.scrollTop = els.logBox.scrollHeight;
         }
 
@@ -1851,16 +1953,16 @@
                 els.fileViewerContainer.innerHTML = `
                     <div class="raw-viewer">
                         ${items.map(item => {
-                            const copyVal = extractProxyOrIp(item.text);
-                            const runBadge = item.runTitle
-                                ? `<span class="run-tag">${highlightText(item.runTitle, query)}</span>`
-                                : "";
-                            const rawCopyKey = copyVal ? `file:${item.lineNumber}:raw:${copyVal}` : "";
-                            const rawCopyDone = rawCopyKey && state.copiedKeys.has(rawCopyKey);
-                            const copyBtn = copyVal
-                                ? `<button type="button" class="mini${rawCopyDone ? " btn-copied" : ""}" data-copy="${escapeHtml(copyVal)}" data-copy-key="${escapeHtml(rawCopyKey)}" data-orig-text="Copy">${rawCopyDone ? "✓ Đã copy" : "Copy"}</button>`
-                                : "";
-                            return `
+                    const copyVal = extractProxyOrIp(item.text);
+                    const runBadge = item.runTitle
+                        ? `<span class="run-tag">${highlightText(item.runTitle, query)}</span>`
+                        : "";
+                    const rawCopyKey = copyVal ? `file:${item.lineNumber}:raw:${copyVal}` : "";
+                    const rawCopyDone = rawCopyKey && state.copiedKeys.has(rawCopyKey);
+                    const copyBtn = copyVal
+                        ? `<button type="button" class="mini${rawCopyDone ? " btn-copied" : ""}" data-copy="${escapeHtml(copyVal)}" data-copy-key="${escapeHtml(rawCopyKey)}" data-orig-text="Copy">${rawCopyDone ? "✓ Đã copy" : "Copy"}</button>`
+                        : "";
+                    return `
                                 <div class="raw-row">
                                     <span class="raw-ln">#${item.lineNumber}</span>
                                     ${runBadge}
@@ -1868,7 +1970,7 @@
                                     ${copyBtn}
                                 </div>
                             `;
-                        }).join("")}
+                }).join("")}
                     </div>
                 `;
                 return;
@@ -1905,42 +2007,42 @@
                         </thead>
                         <tbody>
                             ${visibleItems.map(item => {
-                                const parsed = parseDataRow(item.text);
-                                const runTag = item.runTitle
-                                    ? `<span class="run-tag">${highlightText(item.runTitle, query)}</span>`
-                                    : "-";
+                const parsed = parseDataRow(item.text);
+                const runTag = item.runTitle
+                    ? `<span class="run-tag">${highlightText(item.runTitle, query)}</span>`
+                    : "-";
 
-                                if (!parsed) {
-                                    return `
+                if (!parsed) {
+                    return `
                                         <tr>
                                             <td class="mono">#${item.lineNumber}</td>
                                             <td colspan="9">${highlightText(item.text, query)}</td>
                                         </tr>
                                     `;
-                                }
+                }
 
-                                const isErr = parsed.publicIP === "ERROR";
-                                const errCls = v => (v === "ERROR" ? "err-text" : "");
-                                const canCopyProxy = parsed.proxy && parsed.proxy !== "-" && parsed.proxy !== "ERROR";
-                                const proxyCopyKey = canCopyProxy ? `file:${item.lineNumber}:proxy:${parsed.proxy}` : "";
-                                const proxyCopied = proxyCopyKey && state.copiedKeys.has(proxyCopyKey);
-                                const proxyCopyAttrs = canCopyProxy
-                                    ? `class="${proxyCopied ? "copy-cell copied" : "copy-cell"}" data-copy="${escapeHtml(parsed.proxy)}" data-copy-key="${escapeHtml(proxyCopyKey)}" title="Bấm để copy: ${escapeHtml(parsed.proxy)}"`
-                                    : "";
-                                const publicIpPrefix = toPublicIpPrefix(parsed.publicIP);
-                                const canCopyPublicIp = parsed.publicIP && parsed.publicIP !== "-" && parsed.publicIP !== "ERROR" && parsed.publicIP !== "SKIPPED";
-                                const publicIpCopyKey = canCopyPublicIp ? `file:${item.lineNumber}:publicIP:${publicIpPrefix}` : "";
-                                const publicIpCopied = publicIpCopyKey && state.copiedKeys.has(publicIpCopyKey);
-                                const publicIpCopyAttrs = canCopyPublicIp
-                                    ? `class="${publicIpCopied ? "copy-cell copied" : "copy-cell"}" data-copy="${escapeHtml(publicIpPrefix)}" data-copy-key="${escapeHtml(publicIpCopyKey)}" title="Bấm để copy: ${escapeHtml(publicIpPrefix)}"`
-                                    : "";
-                                const fileBtnKey = `file:${item.lineNumber}:copyBtn:${parsed.proxy}`;
-                                const fileBtnDone = state.copiedKeys.has(fileBtnKey);
-                                const copyBtn = !isErr && parsed.proxy !== "ERROR"
-                                    ? `<button type="button" class="mini${fileBtnDone ? " btn-copied" : ""}" data-copy="${escapeHtml(parsed.proxy)}" data-copy-key="${escapeHtml(fileBtnKey)}" data-orig-text="Copy">${fileBtnDone ? "✓ Đã copy" : "Copy"}</button>`
-                                    : "";
+                const isErr = parsed.publicIP === "ERROR";
+                const errCls = v => (v === "ERROR" ? "err-text" : "");
+                const canCopyProxy = parsed.proxy && parsed.proxy !== "-" && parsed.proxy !== "ERROR";
+                const proxyCopyKey = canCopyProxy ? `file:${item.lineNumber}:proxy:${parsed.proxy}` : "";
+                const proxyCopied = proxyCopyKey && state.copiedKeys.has(proxyCopyKey);
+                const proxyCopyAttrs = canCopyProxy
+                    ? `class="${proxyCopied ? "copy-cell copied" : "copy-cell"}" data-copy="${escapeHtml(parsed.proxy)}" data-copy-key="${escapeHtml(proxyCopyKey)}" title="Bấm để copy: ${escapeHtml(parsed.proxy)}"`
+                    : "";
+                const publicIpPrefix = toPublicIpPrefix(parsed.publicIP);
+                const canCopyPublicIp = parsed.publicIP && parsed.publicIP !== "-" && parsed.publicIP !== "ERROR" && parsed.publicIP !== "SKIPPED";
+                const publicIpCopyKey = canCopyPublicIp ? `file:${item.lineNumber}:publicIP:${publicIpPrefix}` : "";
+                const publicIpCopied = publicIpCopyKey && state.copiedKeys.has(publicIpCopyKey);
+                const publicIpCopyAttrs = canCopyPublicIp
+                    ? `class="${publicIpCopied ? "copy-cell copied" : "copy-cell"}" data-copy="${escapeHtml(publicIpPrefix)}" data-copy-key="${escapeHtml(publicIpCopyKey)}" title="Bấm để copy: ${escapeHtml(publicIpPrefix)}"`
+                    : "";
+                const fileBtnKey = `file:${item.lineNumber}:copyBtn:${parsed.proxy}`;
+                const fileBtnDone = state.copiedKeys.has(fileBtnKey);
+                const copyBtn = !isErr && parsed.proxy !== "ERROR"
+                    ? `<button type="button" class="mini${fileBtnDone ? " btn-copied" : ""}" data-copy="${escapeHtml(parsed.proxy)}" data-copy-key="${escapeHtml(fileBtnKey)}" data-orig-text="Copy">${fileBtnDone ? "✓ Đã copy" : "Copy"}</button>`
+                    : "";
 
-                                return `
+                return `
                                     <tr>
                                         <td class="mono">#${item.lineNumber}</td>
                                         <td>${runTag}</td>
@@ -1954,7 +2056,7 @@
                                         <td>${copyBtn}</td>
                                     </tr>
                                 `;
-                            }).join("")}
+            }).join("")}
                         </tbody>
                     </table>
                 </div>
@@ -1996,76 +2098,178 @@
             }
         }
 
+        function stopJobWatch() {
+            if (state.jobEventSource) {
+                try {
+                    state.jobEventSource.close();
+                } catch {
+                    // ignore
+                }
+                state.jobEventSource = null;
+            }
+            if (state.pollTimer) {
+                clearTimeout(state.pollTimer);
+                state.pollTimer = null;
+            }
+            if (state.runClockTimer) {
+                clearInterval(state.runClockTimer);
+                state.runClockTimer = null;
+            }
+        }
+
+        function startRunClock(provider, startedAt) {
+            if (state.runClockTimer) {
+                clearInterval(state.runClockTimer);
+            }
+            const baseStart = Number(startedAt) || Date.now();
+            const update = () => {
+                const sec = Math.max(0, Math.floor((Date.now() - baseStart) / 1000));
+                setBadge(`Đang chạy (${provider}) — ${sec}s`, "run");
+            };
+            update();
+            state.runClockTimer = setInterval(update, 1000);
+        }
+
+        function handleJobFinished(job) {
+            stopJobWatch();
+            els.runBtn.disabled = false;
+            state.currentJobId = null;
+
+            if (Array.isArray(job.logs)) {
+                renderLogs(job.logs);
+            }
+
+            const sec = ((job.durationMs || 0) / 1000).toFixed(1);
+            if (job.status === "completed") {
+                setBadge(`Hoàn thành (${job.provider}) — ${sec}s`, "ok");
+                const prevByStt = new Map((state.lastResults || []).map(item => [Number(item.stt), item]));
+                state.lastIsPreview = false;
+                state.lastResults = (job.results || []).map(row => {
+                    const prev = prevByStt.get(Number(row.stt));
+                    if (row.publicIP === "SKIPPED") {
+                        if (prev) {
+                            return {
+                                ...prev,
+                                stt: row.stt,
+                                proxy: (row.proxy && row.proxy !== "ERROR") ? row.proxy : (prev.proxy || "-"),
+                                isSkipped: true
+                            };
+                        }
+                        return {
+                            ...row,
+                            proxy: (row.proxy && row.proxy !== "ERROR") ? row.proxy : "-",
+                            publicIP: "-",
+                            checkIP: "-",
+                            ip2Location: "-",
+                            ipApi: "-",
+                            organization: "-",
+                            isSkipped: true
+                        };
+                    }
+                    clearCopiedKeysForStt(row.stt);
+                    return {
+                        ...row,
+                        isSkipped: false,
+                        keyTooltip: prev ? prev.keyTooltip : undefined
+                    };
+                });
+                state.lastDistrictEnabled = Boolean(job.districtEnabled);
+                renderResultsTable();
+                loadHistory();
+                loadFileView(1);
+            } else {
+                setBadge(`Lỗi: ${job.error || "Không xác định"}`, "err");
+                showToast("Lỗi: " + (job.error || "Không xác định"));
+            }
+        }
+
         async function pollJob(jobId) {
+            if (state.currentJobId !== jobId) return;
             try {
-                const res = await fetch(`/api/jobs/${jobId}`);
+                const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
                 const job = await res.json();
+                if (!res.ok) {
+                    stopJobWatch();
+                    els.runBtn.disabled = false;
+                    state.currentJobId = null;
+                    setBadge(`Lỗi: ${job.error || "Không tìm thấy tiến trình"}`, "err");
+                    return;
+                }
 
                 renderLogs(job.logs || []);
 
                 if (job.status === "running") {
                     const sec = Math.floor((job.durationMs || 0) / 1000);
                     setBadge(`Đang chạy (${job.provider}) — ${sec}s`, "run");
-                    state.pollTimer = setTimeout(() => pollJob(jobId), 800);
+                    state.pollTimer = setTimeout(() => pollJob(jobId), 2500);
                     return;
                 }
 
+                handleJobFinished(job);
+            } catch {
+                stopJobWatch();
                 els.runBtn.disabled = false;
                 state.currentJobId = null;
-                const sec = ((job.durationMs || 0) / 1000).toFixed(1);
-
-                if (job.status === "completed") {
-                    setBadge(`Hoàn thành (${job.provider}) — ${sec}s`, "ok");
-                    const prevByStt = new Map((state.lastResults || []).map(item => [Number(item.stt), item]));
-                    state.lastIsPreview = false;
-                    state.lastResults = (job.results || []).map(row => {
-                        const prev = prevByStt.get(Number(row.stt));
-                        if (row.publicIP === "SKIPPED") {
-                            if (prev) {
-                                return {
-                                    ...prev,
-                                    stt: row.stt,
-                                    proxy: (row.proxy && row.proxy !== "ERROR") ? row.proxy : (prev.proxy || "-"),
-                                    isSkipped: true
-                                };
-                            }
-                            return {
-                                ...row,
-                                proxy: (row.proxy && row.proxy !== "ERROR") ? row.proxy : "-",
-                                publicIP: "-",
-                                checkIP: "-",
-                                ip2Location: "-",
-                                ipApi: "-",
-                                organization: "-",
-                                isSkipped: true
-                            };
-                        }
-                        clearCopiedKeysForStt(row.stt);
-                        return {
-                            ...row,
-                            isSkipped: false,
-                            keyTooltip: prev ? prev.keyTooltip : undefined
-                        };
-                    });
-                    state.lastDistrictEnabled = Boolean(job.districtEnabled);
-                    renderResultsTable();
-                    loadHistory();
-                    loadFileView(1);
-                } else {
-                    setBadge(`Lỗi: ${job.error}`, "err");
-                    showToast("Lỗi: " + job.error);
-                }
-            } catch {
-                els.runBtn.disabled = false;
                 setBadge("Mất kết nối tới server", "err");
             }
         }
 
-        async function startRun() {
-            if (state.pollTimer) {
-                clearTimeout(state.pollTimer);
-                state.pollTimer = null;
+        function watchJob(jobId) {
+            stopJobWatch();
+            if (typeof EventSource === "undefined") {
+                pollJob(jobId);
+                return;
             }
+
+            const es = new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/stream`);
+            state.jobEventSource = es;
+            let finished = false;
+
+            es.addEventListener("init", e => {
+                if (state.currentJobId !== jobId) return;
+                try {
+                    const data = JSON.parse(e.data);
+                    renderLogs(data.logs || []);
+                    startRunClock(data.provider || els.providerSelect.value, data.startedAt);
+                } catch {
+                    // ignore
+                }
+            });
+
+            es.addEventListener("log", e => {
+                if (state.currentJobId !== jobId) return;
+                try {
+                    appendLogEntry(JSON.parse(e.data));
+                } catch {
+                    // ignore
+                }
+            });
+
+            es.addEventListener("done", e => {
+                finished = true;
+                if (state.currentJobId !== jobId) {
+                    stopJobWatch();
+                    return;
+                }
+                try {
+                    handleJobFinished(JSON.parse(e.data));
+                } catch {
+                    pollJob(jobId);
+                }
+            });
+
+            es.onerror = () => {
+                if (finished || state.currentJobId !== jobId) {
+                    stopJobWatch();
+                    return;
+                }
+                stopJobWatch();
+                pollJob(jobId);
+            };
+        }
+
+        async function startRun() {
+            stopJobWatch();
 
             els.runBtn.disabled = true;
             setBadge("Đang khởi chạy...", "run");
@@ -2088,7 +2292,7 @@
                     throw new Error(data.error || "Không thể khởi chạy");
                 }
                 state.currentJobId = data.jobId;
-                pollJob(data.jobId);
+                watchJob(data.jobId);
             } catch (e) {
                 els.runBtn.disabled = false;
                 setBadge("Lỗi: " + e.message, "err");
@@ -2284,7 +2488,7 @@
             if (cfg.activeJobId) {
                 els.runBtn.disabled = true;
                 state.currentJobId = cfg.activeJobId;
-                pollJob(cfg.activeJobId);
+                watchJob(cfg.activeJobId);
             }
         }
 
@@ -2397,4 +2601,5 @@
         init();
     </script>
 </body>
+
 </html>
